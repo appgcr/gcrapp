@@ -194,7 +194,7 @@ export default function BroadcastSheet({
           border-bottom: 0.5px solid rgba(60, 60, 67, 0.2);
           background: rgba(242, 242, 247, 0.94);
         }
-        .bs-title { font-size: 17px; font-weight: 600; color: #000; letter-spacing: -0.2px; }
+        .bs-title { font-size: 17px; font-weight: 600; color: #000; letter-spacing: -0.2px; white-space: nowrap; }
         .bs-nav-btn {
           background: none; border: none; padding: 6px 0; cursor: pointer;
           font-size: 17px; color: #007aff; font-family: inherit; justify-self: start;

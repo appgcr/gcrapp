@@ -438,7 +438,7 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
             <div className="cs-title">{c.clientName || c.borrowerName || 'Unnamed client'}</div>
             <div className="cs-sub">
               {superAdmin && scope === 'all' && branchById(c.branchId) && <span className="cs-branch">{branchById(c.branchId).code}</span>}
-              <span className="cs-file">{c.fileNumber || `#${c.id}`}</span>{c.bankName ? ` · ${c.bankName}` : ' · Bank not set'}{c.bankBranch ? ` · ${c.bankBranch}` : ''}
+              <span className="cs-file">{c.fileNumber || `#${c.id}`}</span><span className="cs-sep"> · </span>{c.bankName || 'Bank not set'}{c.bankBranch ? ` · ${c.bankBranch}` : ''}
             </div>
             {c.aiReview && c.aiReview.status !== 'skipped' && (
               <div className="cs-ai-tag" title="Checked by Gouru AI before submit — open Files for the call recording and answers">

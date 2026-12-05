@@ -155,6 +155,8 @@ export default function AttendanceCalendarView({ currentUser }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '12px',
         backgroundColor: '#ffffff',
         padding: '16px 20px',
         borderRadius: '16px',
@@ -176,14 +178,14 @@ export default function AttendanceCalendarView({ currentUser }) {
             <CalendarIcon size={20} />
           </div>
           <div>
-            <h2 style={{ fontSize: '17px', fontWeight: '700', margin: 0, color: 'var(--text-primary)' }}>
+            <h2 style={{ fontSize: '17px', fontWeight: '700', margin: 0, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
               {monthNames[month - 1]} {year}
             </h2>
-            <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0 }}>Attendance & Hours Tracker</p>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: 0, whiteSpace: 'nowrap' }}>Attendance & Hours Tracker</p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
           <button
             onClick={goToToday}
             style={{

@@ -379,6 +379,7 @@ export default function AdminPortal({ currentUser, handleLogout }) {
                   {activeTab === 'forms' && 'Attendance'}
                   {activeTab === 'staff' && 'Staff'}
                   {activeTab === 'library' && 'Reports Library'}
+                  {activeTab === 'monthly' && 'Monthly Report'}
                   {activeTab === 'settings' && 'Settings'}
                 </div>
                 {activeTab !== 'settings' && <BranchSwitcher currentUser={currentUser} />}

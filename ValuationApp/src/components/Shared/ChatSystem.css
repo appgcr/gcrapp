@@ -149,7 +149,7 @@ body.dark-theme .ch-compose { background: rgba(28, 28, 30, 0.94); }
 /* ---------- Messages list polish ---------- */
 .ch-list-head .ch-back { margin: 2px 0 0 -10px; }
 .ch-list-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ch-list-titles .bs-btn { font-size: 15px; }
+.ch-list-titles .brs-btn { font-size: 15px; }
 .ch-branch-static { font-size: 15px; font-weight: 600; color: var(--ch-sub); }
 .ch-compose-all { flex: none; width: 40px; height: 40px; margin-top: 2px; border-radius: 50%; border: none; background: rgba(0, 122, 255, 0.1); color: var(--ch-accent); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .ch-compose-all:active { background: rgba(0, 122, 255, 0.2); }

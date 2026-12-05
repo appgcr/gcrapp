@@ -32,12 +32,12 @@ function EngineerTable({ rows, period, onOpen }) {
       {sorted.map((r) => (
         <button type="button" className={`wr-tr ${!r.daysPresent ? 'wr-absent' : ''}`} role="row" key={r.id} onClick={() => onOpen(r)}>
           <span className="wr-name">{r.name}{r.missedCheckOut && <em title="Forgot to check out">no check-out</em>}</span>
-          <span>{period === 'week' ? `${r.daysPresent}` : (r.daysPresent ? `${r.firstIn || '—'} – ${r.onDutyNow ? 'on duty' : (r.lastOut || '—')}` : 'Absent')}</span>
-          <span>{r.daysPresent ? hrs(r.hours) : '—'}</span>
-          <span>{r.siteVisits}</span>
-          <span>{r.submitted}{r.returned ? <em className="wr-ret">↩{r.returned}</em> : null}</span>
-          <span>{r.approved}</span>
-          <span>{r.openNow}</span>
+          <span className={period === 'week' ? undefined : 'wr-when'} data-label={period === 'week' ? 'Days' : 'In – Out'}>{period === 'week' ? `${r.daysPresent}` : (r.daysPresent ? `${r.firstIn || '—'} – ${r.onDutyNow ? 'on duty' : (r.lastOut || '—')}` : 'Absent')}</span>
+          <span data-label="Hours">{r.daysPresent ? hrs(r.hours) : '—'}</span>
+          <span data-label="Visits">{r.siteVisits}</span>
+          <span data-label="Reports">{r.submitted}{r.returned ? <em className="wr-ret">↩{r.returned}</em> : null}</span>
+          <span data-label="Approved">{r.approved}</span>
+          <span data-label="Open">{r.openNow}</span>
         </button>
       ))}
     </div>
@@ -121,9 +121,9 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
 
         {err ? <div className="wr-empty">{err}</div> : !data ? <div className="wr-empty"><Loader2 size={20} className="spin" /></div> : (
           <>
-            <div className="wr-title">{data.kind === 'engineer' ? (e?.name || '') : data.kind === 'branch' ? `${data.branch?.name || 'Branch'} branch` : 'All branches'}
-              <button type="button" className="wr-pdf" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} PDF</button>
-              {data.kind !== 'engineer' && !userId && <button type="button" className="wr-pdf wr-wa" onClick={openShare}><WhatsAppIcon size={15} /> Send on WhatsApp</button>}
+            <div className="wr-title"><span className="wr-title-t">{data.kind === 'engineer' ? (e?.name || '') : data.kind === 'branch' ? `${data.branch?.name || 'Branch'} branch` : 'All branches'}</span>
+              <span className="wr-acts">{data.kind !== 'engineer' && !userId && <button type="button" className="wr-pdf wr-wa" onClick={openShare}><WhatsAppIcon size={15} /> Send on WhatsApp</button>}
+              <button type="button" className="wr-pdf" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} PDF</button></span>
             </div>
             {share && (
               <div className="wr-share">
@@ -177,8 +177,8 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
                       <div className="wr-tr wr-th wr-b"><span>Branch</span><span>Present</span><span>Visits</span><span>Reports</span><span>Approved</span><span>Review</span></div>
                       {data.branches.map((b) => (
                         <div className="wr-tr wr-b" key={b.id}>
-                          <span className="wr-name">{b.name}</span><span>{b.totals.present}/{b.totals.engineers}</span><span>{b.totals.siteVisits}</span>
-                          <span>{b.totals.submitted}</span><span>{b.totals.approved}</span><span>{b.totals.waitingReview}</span>
+                          <span className="wr-name">{b.name}</span><span data-label="Present">{b.totals.present}/{b.totals.engineers}</span><span data-label="Visits">{b.totals.siteVisits}</span>
+                          <span data-label="Reports">{b.totals.submitted}</span><span data-label="Approved">{b.totals.approved}</span><span data-label="Review">{b.totals.waitingReview}</span>
                         </div>
                       ))}
                     </div>
@@ -198,9 +198,9 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
           @media (min-width: 768px) { .wr-sheet { border-radius: 18px; } }
           .wr-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 10px; }
           .wr-top b { font-size: 17px; }
-          .wr-pdf { float: right; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 999px; padding: 6px 12px; background: #0f2a5c; color: #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+          .wr-pdf { display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; border: 0; border-radius: 999px; padding: 6px 12px; background: #0f2a5c; color: #fde68a; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
           .wr-pdf:disabled { opacity: .6; }
-          .wr-wa { background: #16a34a; color: #fff; margin-right: 6px; }
+          .wr-wa { background: #16a34a; color: #fff; }
           .wr-share { margin: 4px 0 12px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 14px; padding: 10px 12px; }
           .wr-share-h { display: flex; justify-content: space-between; align-items: center; } .wr-share-h b { font-size: 14.5px; color: #14532d; }
           .wr-share-h button { border: 0; background: none; cursor: pointer; color: #166534; }
@@ -221,7 +221,9 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
           .wr-nav span { font-weight: 700; color: #0f172a; }
           .wr-nav button { border: 0; background: #fff; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #2563eb; }
           .wr-nav button:disabled { opacity: .35; cursor: default; }
-          .wr-title { font-size: 20px; font-weight: 800; color: #0f172a; margin: 2px 2px 10px; text-transform: capitalize; }
+          .wr-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; font-size: 20px; font-weight: 800; color: #0f172a; margin: 2px 2px 10px; }
+          .wr-title-t { text-transform: capitalize; min-width: 0; overflow-wrap: anywhere; }
+          .wr-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
           .wr-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
           @media (max-width: 420px) { .wr-tiles { grid-template-columns: repeat(2, 1fr); } }
           .wr-tile { background: #fff; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -246,6 +248,21 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
           .wr-absent { color: #94a3b8; }
           .wr-empty { text-align: center; color: #64748b; padding: 30px 10px; }
           .wr-foot { font-size: 12px; color: #94a3b8; margin: 10px 4px 0; }
+          @media (max-width: 600px) {
+            .wr-sheet { max-height: 92dvh; padding-left: 12px; padding-right: 12px; }
+            .wr-title { font-size: 18px; }
+            .wr-table { background: transparent; overflow: visible; display: flex; flex-direction: column; gap: 8px; }
+            .wr-th { display: none; }
+            .wr-tr, .wr-tr.wr-b { min-width: 0; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; padding: 12px 14px; background: #fff; border: 0; border-radius: 14px; }
+            .wr-tr .wr-name, .wr-tr .wr-when { grid-column: 1 / -1; }
+            .wr-tr .wr-name { font-size: 15px; }
+            .wr-tr .wr-when[data-label] { margin-top: -4px; font-size: 12.5px; font-weight: 500; color: #64748b; }
+            .wr-tr .wr-when::before { display: none; }
+            .wr-tr [data-label] { display: flex; flex-direction: column; font-weight: 700; font-size: 15px; }
+            .wr-tr [data-label]::before { content: attr(data-label); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #94a3b8; margin-bottom: 1px; }
+            .wr-absent [data-label] { color: #94a3b8; }
+            body.dark-theme .wr-table { background: transparent; } body.dark-theme .wr-tr { background: #1c1c1e; }
+          }
           body.dark-theme .wr-sheet { background: #000; } body.dark-theme .wr-tile, body.dark-theme .wr-table, body.dark-theme .wr-nav button { background: #1c1c1e; }
           body.dark-theme .wr-tile b, body.dark-theme .wr-title, body.dark-theme .wr-nav span, body.dark-theme .wr-tr { color: #fff; }
           body.dark-theme .wr-seg { background: #2c2c2e; } body.dark-theme .wr-seg button.on { background: #3a3a3c; color: #fff; }

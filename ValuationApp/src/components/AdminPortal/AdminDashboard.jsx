@@ -544,6 +544,7 @@ function DashStyles() {
       .ios-dash .ios-section { padding-top: 6px; }
       /* Detail pages: the large page title already names the card */
       .ios-dash.ios-subpage .ai-head h3, .ios-dash.ios-subpage .gcr-section-title { display: none; }
+      .ios-dash > .fsc { margin-bottom: 0; }
       .ios-dash.ios-subpage .gcr-section-sub { margin: 0; }
       .ios-dash.ios-subpage .admin-card { margin: 0 !important; }
       .ios-dash.ios-subpage .ios-large-title { margin-bottom: 4px; }
