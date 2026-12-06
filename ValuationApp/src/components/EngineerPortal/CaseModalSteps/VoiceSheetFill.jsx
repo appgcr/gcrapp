@@ -103,6 +103,9 @@ export function sheetFilledList(f) {
   for (const [k, v] of Object.entries(f || {})) {
     if (k === 'measurements' || k === 'boundaries') {
       Object.entries(v || {}).forEach(([side, x]) => out.push({ key: `${k}.${side}`, label: `${k === 'boundaries' ? 'Boundary' : 'Measurement'} ${side}`, value: x }));
+    } else if (k === 'coOwners') {
+      // Joint owners: listed as "Owner 2", "Owner 3" … (keys are not sheet paths, so they are never "learned" as a spelling)
+      (Array.isArray(v) ? v : []).forEach((o, i) => o && o.name && out.push({ key: `_coOwner${i}`, label: `Owner ${i + 2}`, value: [o.name, o.rel].filter(Boolean).join(', ') }));
     } else if (SHEET_LABELS[k]) out.push({ key: k, label: SHEET_LABELS[k], value: v });
   }
   return out;

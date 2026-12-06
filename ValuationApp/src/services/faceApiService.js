@@ -144,8 +144,9 @@ export async function analyzeFaceFrame(element) {
 
 // Compare live face descriptor with user's registered descriptor
 export function compareWithRegisteredFace(liveDescriptor, registeredDescriptor) {
+  // Nothing to compare = not a match (callers only compare when a face is saved; never pass by default)
   if (!liveDescriptor || !registeredDescriptor || registeredDescriptor.length === 0) {
-    return { isMatch: true, distance: 0.1, confidence: 95 };
+    return { isMatch: false, distance: 1, confidence: 0 };
   }
 
   try {
@@ -159,7 +160,9 @@ export function compareWithRegisteredFace(liveDescriptor, registeredDescriptor) 
       confidence
     };
   } catch (e) {
-    return { isMatch: true, distance: 0.15, confidence: 94 };
+    // The saved face could not be compared (damaged or old face data): fail closed — the engineer sets up the face again
+    console.warn('Face compare failed:', e && e.message);
+    return { isMatch: false, distance: 1, confidence: 0, error: 'compare_failed' };
   }
 }
 

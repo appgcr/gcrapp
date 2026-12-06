@@ -24,9 +24,13 @@ export default function PublicSite({ page = 'home', onNavigate, loggedIn = false
     const titles = { home: 'Gouru Valuations — Bank property valuation', privacy: 'Privacy Policy — Gouru Valuations', terms: 'Terms of Use — Gouru Valuations', 'delete-account': 'Delete your account — Gouru Valuations' };
     document.title = titles[page] || titles.home;
   }, [page]);
+  // Leaving the site (into the app): the tab title goes back to the app's own
+  useEffect(() => () => { document.title = 'Gouru Valuations'; }, []);
 
   const scrolled = useScrollFx();
   const go = (path) => (e) => { e.preventDefault(); onNavigate(path); };
+  // Signed-in people only see this site on the legal pages ("/" is their portal): no links to home-page sections
+  const sections = !(loggedIn && page !== 'home');
   const anchor = (id) => (e) => {
     e.preventDefault();
     if (page !== 'home') { onNavigate('/'); setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60); }
@@ -43,11 +47,13 @@ export default function PublicSite({ page = 'home', onNavigate, loggedIn = false
           <span>{SITE.brand}</span>
         </a>
         <nav className={`ps-links ${menu ? 'open' : ''}`} aria-label="Main">
-          <a href="/#how" onClick={anchor('how')}>How it works</a>
-          <a href="/#services" onClick={anchor('services')}>Services</a>
-          <a href="/#banks" onClick={anchor('banks')}>Banks</a>
-          <a href="/#security" onClick={anchor('security')}>Security</a>
-          <a href="/#contact" onClick={anchor('contact')}>Contact</a>
+          {sections && (<>
+            <a href="/#how" onClick={anchor('how')}>How it works</a>
+            <a href="/#services" onClick={anchor('services')}>Services</a>
+            <a href="/#banks" onClick={anchor('banks')}>Banks</a>
+            <a href="/#features" onClick={anchor('features')}>Security</a>
+            <a href="/#contact" onClick={anchor('contact')}>Contact</a>
+          </>)}
           <a href="/login" onClick={go('/login')} className="ps-login"><LogIn size={16} /> {loggedIn ? 'Open portal' : 'Login'}</a>
         </nav>
         <button className="ps-burger" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
@@ -66,9 +72,11 @@ export default function PublicSite({ page = 'home', onNavigate, loggedIn = false
           </div>
           <div>
             <h4>Company</h4>
-            <a href="/#how" onClick={anchor('how')}>How it works</a>
-            <a href="/#banks" onClick={anchor('banks')}>Banks we serve</a>
-            <a href="/#contact" onClick={anchor('contact')}>Contact</a>
+            {sections ? (<>
+              <a href="/#how" onClick={anchor('how')}>How it works</a>
+              <a href="/#banks" onClick={anchor('banks')}>Banks we serve</a>
+              <a href="/#contact" onClick={anchor('contact')}>Contact</a>
+            </>) : <a href="/" onClick={go('/')}>Back to the app</a>}
           </div>
           <div>
             <h4>Legal</h4>

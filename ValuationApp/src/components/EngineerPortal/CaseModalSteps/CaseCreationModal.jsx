@@ -10,7 +10,9 @@ import 'react-pdf/dist/Page/TextLayer.css';
 if (typeof window !== 'undefined' && pdfjs && pdfjs.GlobalWorkerOptions) {
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 }
-import { useBanks, matchBank } from '../../../utils/banks';
+import { useBanks, resolveTypedBank } from '../../../utils/banks';
+import { findBank } from '../../../utils/bankMatch';
+import { authHeaders } from '../../Shared/authHeaders';
 import ReportViewer, { fetchReport } from '../../Shared/ReportViewer';
 import localforage from 'localforage';
 import toast from 'react-hot-toast';
@@ -581,7 +583,7 @@ export default function CaseCreationModal({
 
   // Picks a bank from the list (a typed short or old name is matched to the official one)
   const handleAddCustomBank = (name) => {
-    const bank = matchBank(bankRecords, name);
+    const bank = resolveTypedBank(bankRecords, name).bank || null;
     if (bank) setBankName(bank.name);
     setShowBankDropdown(false);
     return bank;
@@ -644,22 +646,10 @@ export default function CaseCreationModal({
   const setEntryMode = (mode) => setPropertyDetails(prev => ({ ...prev, entryMode: mode === 'audio' ? 'sheet' : mode, sheetSource: mode === 'audio' ? 'audio' : mode === 'sheet' ? 'file' : prev.sheetSource }));
 
   // Audio route: what Gouru AI heard fills Step 1 (client, bank, branch, district, report type) and the whole office sheet
-  const matchBank = (said) => {
-    const n = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
-    const ALIAS = { sbi: 'state bank of india', apgb: 'andhra pradesh grameena bank', boi: 'bank of india', bob: 'bank of baroda', pnb: 'punjab national bank', iob: 'indian overseas bank', ubi: 'union bank of india', uco: 'uco bank', bom: 'bank of maharashtra', cbi: 'central bank of india' };
-    const sd = n(said);
-    if (!sd) return '';
-    const t = ALIAS[sd] ? n(ALIAS[sd]) : sd;
-    const initials = (b) => b.split(/\s+/).filter((w) => !/^(of|the|ltd|limited)$/i.test(w)).map((w) => w[0]).join('').toLowerCase();
-    // The bank list's own short names and aliases first (SBI, APGB, KBL, "United Commercial Bank"…)
-    const rec = (bankRecords || []).find((r) => n(r.shortName) === sd || (r.aliases || []).some((a) => n(a) === sd));
-    if (rec && rec.name) return rec.name;
-    return availableBanks.find((b) => n(b) === t)
-      || availableBanks.find((b) => n(b).startsWith(t) || t.startsWith(n(b)))
-      || availableBanks.find((b) => initials(b) === sd)
-      || availableBanks.find((b) => n(b).includes(t))
-      || '';
-  };
+  // Short names, old names of merged banks, words in another order and small mishearings → the bank in the list
+  const matchSpokenBank = (said) => findBank(bankRecords, said)?.bank?.name || '';
+  // What voice heard for the bank and what it filled: if the engineer picks another bank, Gouru AI learns it
+  const voiceBank = useRef(null); // { heard, filled }
   // Every voice note (spoken or uploaded) is kept in the case's files: the admin can listen to it
   const addVoiceNote = (doc) => setUploadedDocs((prev) => ({ ...prev, voiceNotes: [...(prev.voiceNotes || []), doc] }));
   const [voiceMeta, setVoiceMeta] = useState(null); // { unsure, checks, values } of the last recording (marked on the sheet step)
@@ -690,7 +680,9 @@ export default function CaseCreationModal({
     }
     if (rel) { setClientFatherName(rel); filled.push({ key: 'clientFatherName', label: "Father's / Husband's name", value: rel }); }
     if (f.bank) {
-      const b = matchBank(f.bank);
+      const b = matchSpokenBank(f.bank);
+      // Learn from the bank exactly as it was said (the server sends it as bankHeard), never from a matched name
+      voiceBank.current = lockedFields.bankName ? null : { heard: f.bankHeard || f.bank, filled: b };
       if (lockedFields.bankName) skipped.push('Bank (set by your admin)');
       else if (b) { setBankName(b); filled.push({ key: 'bankName', label: 'Bank', value: b }); }
       else skipped.push(`Bank "${f.bank}" — not in the bank list, please pick it`);
@@ -704,6 +696,9 @@ export default function CaseCreationModal({
       const pt = propertyTypes.find((x) => x.toLowerCase() === String(f.propertyType).toLowerCase());
       if (pt) { setPropertyDetails((prev) => ({ ...prev, propertyType: pt })); filled.push({ key: 'propertyType', label: 'Report type', value: pt }); }
     }
+    // Joint owners → Step 1's "Owner 2, 3 …" (and the report)
+    const co = (Array.isArray(f.coOwners) ? f.coOwners : []).filter((o) => o && String(o.name || '').trim());
+    if (co.length) setPropertyDetails((prev) => ({ ...prev, report: writeCoOwners(prev.report, co) }));
     // Everything else the sheet got
     sheetFilledList(f).filter((x) => !['bank', 'propertyType'].includes(x.key)).forEach((x) => filled.push(x));
     return { filled, skipped };
@@ -717,6 +712,11 @@ export default function CaseCreationModal({
     root.style.overflow = 'hidden';
     return () => { root.style.overflow = prev; };
   }, [modalStep > 0]);
+  useEffect(() => {
+    const incoming = (propertyDetails.sheet?.coOwners || []).filter((o) => o && String(o.name || '').trim());
+    if (!incoming.length) return;
+    setPropertyDetails((prev) => ({ ...prev, report: writeCoOwners(prev.report, incoming), sheet: { ...(prev.sheet || {}), coOwners: [] } }));
+  }, [propertyDetails.sheet?.coOwners]); // eslint-disable-line react-hooks/exhaustive-deps
   const finishSheet = (s) => {
     setPropertyDetails(prev => sheetToCase(s, prev));
     // The case is in the applicant's name (Purchase) or the owner's (Mortgage)
@@ -812,9 +812,24 @@ export default function CaseCreationModal({
       return;
     }
     // The bank must be one from the list
-    if (!handleAddCustomBank(bankName.trim())) {
+    // A close match is suggested, not used silently: the engineer checks it and taps Next again
+    const typed = resolveTypedBank(bankRecords, bankName.trim());
+    if (!typed.bank && typed.suggest && !lockedFields.bankName) {
+      setBankName(typed.suggest.name);
+      toast(`Did you mean “${typed.suggest.name}”? Check the bank and tap Next again.`, { duration: 6000 });
+      return;
+    }
+    if (typed.note) toast(typed.note, { duration: 5000 });
+    const pickedBank = handleAddCustomBank(bankName.trim());
+    if (!pickedBank) {
       toast.error(`“${bankName.trim()}” is not in the bank list. Pick one from the list, or ask the Super Admin to add it.`);
       return;
+    }
+    // Voice got the bank wrong (or missed it) and the engineer chose another: Gouru AI learns it for next time
+    const vb = voiceBank.current;
+    if (vb && vb.heard && pickedBank.name !== vb.filled) {
+      fetch(`${API_BASE_URL}/api/assist/voice-learn`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ items: [{ field: 'bank', heard: vb.heard, fixed: pickedBank.name }] }) }).catch(() => {});
+      voiceBank.current = null;
     }
     if (bankDistrict.trim()) {
       setAvailableDistricts(prev => {
@@ -2045,6 +2060,8 @@ export default function CaseCreationModal({
                 voiceKey={`voice:${currentUser?.id || 'me'}:${editingCaseId || 'new'}:sheet`}
                 sheet={sheet}
                 setSheet={setSheet}
+                coOwners={readCoOwners(propertyDetails.report)}
+                setCoOwners={(list) => setPropertyDetails((prev) => ({ ...prev, report: writeCoOwners(prev.report, list) }))}
                 sheetFiles={sheetFiles}
                 setSheetFiles={setSheetFiles}
                 audioMode={audioMode}

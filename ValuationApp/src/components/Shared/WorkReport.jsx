@@ -121,7 +121,7 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
 
         {err ? <div className="wr-empty">{err}</div> : !data ? <div className="wr-empty"><Loader2 size={20} className="spin" /></div> : (
           <>
-            <div className="wr-title"><span className="wr-title-t">{data.kind === 'engineer' ? (e?.name || '') : data.kind === 'branch' ? `${data.branch?.name || 'Branch'} branch` : 'All branches'}</span>
+            <div className="wr-title"><span className="wr-title-t">{data.kind === 'engineer' ? (e?.name || '') : data.kind === 'branch' ? `${data.branch?.name || 'Branch'}${data.branch?.code ? ` (${data.branch.code})` : ''} branch` : 'All branches'}</span>
               <span className="wr-acts">{data.kind !== 'engineer' && !userId && <button type="button" className="wr-pdf wr-wa" onClick={openShare}><WhatsAppIcon size={15} /> Send on WhatsApp</button>}
               <button type="button" className="wr-pdf" onClick={downloadPdf} disabled={pdfBusy}>{pdfBusy ? <Loader2 size={15} className="spin" /> : <Download size={15} />} PDF</button></span>
             </div>
@@ -177,7 +177,7 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
                       <div className="wr-tr wr-th wr-b"><span>Branch</span><span>Present</span><span>Visits</span><span>Reports</span><span>Approved</span><span>Review</span></div>
                       {data.branches.map((b) => (
                         <div className="wr-tr wr-b" key={b.id}>
-                          <span className="wr-name">{b.name}</span><span data-label="Present">{b.totals.present}/{b.totals.engineers}</span><span data-label="Visits">{b.totals.siteVisits}</span>
+                          <span className="wr-name">{b.name}{b.code ? ` (${b.code})` : ''}</span><span data-label="Present">{b.totals.present}/{b.totals.engineers}</span><span data-label="Visits">{b.totals.siteVisits}</span>
                           <span data-label="Reports">{b.totals.submitted}</span><span data-label="Approved">{b.totals.approved}</span><span data-label="Review">{b.totals.waitingReview}</span>
                         </div>
                       ))}

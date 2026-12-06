@@ -3,6 +3,7 @@ import { FileText, Search, ChevronRight, Plus, Loader2, Paperclip, X, Camera, Mi
 import { DOC_ACCEPT, uploadDocumentFile } from '../../utils/docFiles';
 import { createPortal } from 'react-dom';
 import { useBanks, matchBank } from '../../utils/banks';
+import { findBank } from '../../utils/bankMatch';
 import { authHeaders } from '../Shared/authHeaders';
 import toast from 'react-hot-toast';
 import IconTile from '../Shared/IconTile';
@@ -197,7 +198,8 @@ function bankFromText(banks, text) {
   const names = (b) => [b.name, b.shortName, ...(b.aliases || [])].filter(Boolean).map((n) => String(n).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim());
   let best = null; let len = 0;
   for (const b of banks) for (const n of names(b)) if (n.length > 2 && (` ${t} `).includes(` ${n} `) && n.length > len) { best = b; len = n.length; }
-  return best;
+  // Old names of merged banks, words in another order, small mishearings ("Andhra Bank", "Kenara Bank")
+  return best || findBank(banks, text)?.bank || null;
 }
 
 // Short form to start a self case; the full details are filled in the usual case form afterwards
@@ -305,9 +307,11 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
   const voiceNotes = React.useRef([]); // recordings, saved to the case's files after Create // everything voice filled (for "Still needed")
   const voiceMeta = React.useRef({ unsure: [], checks: [], values: {} });
   const voiceTyped = React.useRef({}); // New Case field → what voice wrote (a change by the engineer is learned from)
+  const voiceBank = React.useRef(null); // { heard, filled }: the bank as voice heard it (a different pick is learned from)
   const applyVoice = (v, meta = {}) => {
     const purchase = v.dealType === 'Purchase';
     const bank = v.bank ? bankFromText(banks, v.bank) : null;
+    if (v.bank && !typed.current.has('bankName')) voiceBank.current = { heard: v.bankHeard || v.bank, filled: bank ? bank.name : '' };
     const got = {
       clientName: purchase ? v.applicantName : v.ownerName,
       clientFatherName: purchase ? v.applicantRelation : v.ownerRelation,
@@ -340,7 +344,7 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
     const merged = { ...prev };
     for (const [k, val] of Object.entries(v)) {
       if (k === 'measurements' || k === 'boundaries') merged[k] = { ...(prev[k] || {}), ...val };
-      else if (!['mobile', 'bankBranch', 'district'].includes(k)) merged[k] = val;
+      else if (!['mobile', 'bankBranch', 'district', 'bankHeard'].includes(k)) merged[k] = val;
     }
     uploaded.current.__sheetFields = merged;
     setVoiceSheet(merged);
@@ -370,7 +374,9 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
       const sheetFiles = useSheet ? (docs.officeSheet || []).map((file) => uploaded.current[keyOf(file)]?.meta).filter(Boolean) : [];
       const sheetInit = useSheet ? { mode: 'sheet', source: mode === 'audio' ? 'audio' : 'file', files: sheetFiles, fields: uploaded.current.__sheetFields || null, voice: mode === 'audio' ? voiceMeta.current : null, voiceNotes: mode === 'audio' ? voiceNotes.current : [] } : null;
       // Names the engineer corrected after voice fill → taught to Gouru AI for next time
-      const learnItems = Object.entries(voiceTyped.current).filter(([k, heard]) => f[k] && String(f[k]).trim() !== String(heard).trim() && !['clientPhone'].includes(k)).map(([k, heard]) => ({ field: k, heard, fixed: String(f[k]).trim() }));
+      const learnItems = Object.entries(voiceTyped.current).filter(([k, heard]) => f[k] && String(f[k]).trim() !== String(heard).trim() && !['clientPhone', 'bankName'].includes(k)).map(([k, heard]) => ({ field: k, heard, fixed: String(f[k]).trim() }));
+      const vb = voiceBank.current;
+      if (vb && vb.heard && f.bankName && f.bankName !== vb.filled) learnItems.push({ field: 'bank', heard: vb.heard, fixed: f.bankName });
       if (learnItems.length) fetch(`${API_BASE_URL}/api/assist/voice-learn`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ items: learnItems }) }).catch(() => {});
       // Valocity files: only these go to the Valocity portal (Gouru Autofill extension) — kept apart from the 5 documents
       if (valocity && (docs.valocity || []).length) {

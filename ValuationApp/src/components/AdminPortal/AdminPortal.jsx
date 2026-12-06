@@ -197,9 +197,9 @@ export default function AdminPortal({ currentUser, handleLogout }) {
       }
     };
 
-    // Check immediately, then every 3 seconds
+    // Check immediately, then every 3 seconds while the app is on screen (not in the background)
     checkMessages();
-    const interval = setInterval(checkMessages, 3000);
+    const interval = setInterval(() => { if (!document.hidden) checkMessages(); }, 3000);
     return () => clearInterval(interval);
   }, [currentUser]);
 

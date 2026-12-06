@@ -89,13 +89,29 @@ def dep_percent(age, per_year=None):
     rate = num(per_year, 1.0) or 1.0
     return round(min(a, MAX_BUILDING_AGE) * rate, 2)
 
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+
+
+def today_ist():
+    """Today's date in India (the server may run on UTC: before 05:30 IST its 'today' is yesterday)."""
+    return dt.datetime.now(IST).date()
+
+
 def ddmmyyyy(v):
     if not v:
         return ''
     if isinstance(v, (int, float)):
-        d = dt.datetime.fromtimestamp(v / 1000)
+        d = dt.datetime.fromtimestamp(v / 1000, IST)
+    elif isinstance(v, dt.datetime):
+        d = v.astimezone(IST) if v.tzinfo else v
     else:
         s = str(v)
+        # A full timestamp ("2026-12-31T20:00:00.000Z") is a moment in time: show the India date, not the UTC one
+        if re.match(r'^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}', s) and re.search(r'(Z|[+-]\d{2}:?\d{2})$', s):
+            try:
+                return dt.datetime.fromisoformat(s.replace('Z', '+00:00')).astimezone(IST).strftime('%d-%m-%Y')
+            except ValueError:
+                pass
         for fmt in ('%Y-%m-%d', '%d-%m-%Y', '%d/%m/%Y'):
             try:
                 d = dt.datetime.strptime(s[:10], fmt)
@@ -361,7 +377,7 @@ def build_house(case, temps):
     father = case.get('clientFatherName') or ''
     owner = title_for(case.get('clientName') or '', father)
     insp = ddmmyyyy(case.get('inspectionDate')) or ddmmyyyy(case.get('createdAt'))
-    report_date = ddmmyyyy(rep.get('reportDate')) or ddmmyyyy(dt.date.today().isoformat())
+    report_date = ddmmyyyy(rep.get('reportDate')) or ddmmyyyy(today_ist().isoformat())
     door = pd.get('doorNo') or ''
     survey = pd.get('surveyNo') or ''
     plot = pd.get('plotNo') or ''
@@ -381,7 +397,7 @@ def build_house(case, temps):
         'doorLine': f'Door No : {door}' if door else '---',
         'district': case.get('bankDistrict') or HOUSE_DEFAULTS['district'],
     })
-    if rep.get('ownerRelation') is None and father and not re.match(r'^(s|w|d)/o', father.strip(), re.I):
+    if rep.get('ownerRelation') is None and father and not re.match(r'^(s|w|d|c|h)/o', father.strip(), re.I):
         f['ownerRelation'] = f'S/o {father}'
 
     # Boundaries
@@ -562,7 +578,7 @@ def owner_bits(case, rep):
     father = (case.get('clientFatherName') or '').strip()
     owner = title_for(case.get('clientName') or '', father)
     rel = father
-    if father and not re.match(r'^(s|w|d|c)/o', father, re.I):
+    if father and not re.match(r'^(s|w|d|c|h)/o', father, re.I):
         rel = 'S/o ' + (father if re.match(r'^(sri|smt|late)\b', father, re.I) else 'Sri ' + father)
     return owner, rel
 
@@ -596,7 +612,7 @@ def common_fields(case, rep, defaults):
     pd = case.get('propertyDetails') or {}
     owner, rel = owner_bits(case, rep)
     insp = ddmmyyyy(case.get('inspectionDate')) or ddmmyyyy(case.get('createdAt'))
-    report_date = ddmmyyyy(rep.get('reportDate')) or ddmmyyyy(dt.date.today().isoformat())
+    report_date = ddmmyyyy(rep.get('reportDate')) or ddmmyyyy(today_ist().isoformat())
     plan_no = pd.get('approvalPlanNo') or ''
     plan_dt = ddmmyyyy(pd.get('approvalPlanDate')) if pd.get('approvalPlanDate') else ''
     district = case.get('bankDistrict') or defaults.get('district') or 'Y.S.R'
@@ -1097,7 +1113,7 @@ def people_fields(f, case):
         t = (t or '').strip().rstrip('.')
         if not t:
             return ''
-        return t if re.match(r'^(s|w|d|c)/o', t, re.I) else 'S/o. Sri. ' + re.sub(r'^(sri\.?|late)\s*', '', t, flags=re.I)
+        return t if re.match(r'^(s|w|d|c|h)/o', t, re.I) else 'S/o. Sri. ' + re.sub(r'^(sri\.?|late)\s*', '', t, flags=re.I)
     for k in ('owner2', 'owner3', 'applicant'):
         if rep.get(f'{k}Name') and not f.get(f'{k}Name'):
             f[f'{k}Name'] = title_for(rep[f'{k}Name'], rep.get(f'{k}Rel'))

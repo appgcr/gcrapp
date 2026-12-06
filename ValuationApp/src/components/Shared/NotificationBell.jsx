@@ -60,9 +60,11 @@ export default function NotificationBell({ userId, currentUserId }) {
   const fetchNotifications = useCallback(async () => {
     try {
       if (userId === 'ADMIN') {
+        // Only what the list needs: the light case summary (not every full case) and this month's check-ins
+        const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
         const [casesRes, attRes, srvAdminRes, srvMineRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/cases`),
-          fetch(`${API_BASE_URL}/api/attendance`),
+          fetch(`${API_BASE_URL}/api/cases?view=summary`),
+          fetch(`${API_BASE_URL}/api/attendance?year=${ist.getUTCFullYear()}&month=${ist.getUTCMonth() + 1}`),
           fetch(`${API_BASE_URL}/api/notifications/ADMIN`),
           currentUserId ? fetch(`${API_BASE_URL}/api/notifications/${encodeURIComponent(currentUserId)}`) : Promise.resolve(null),
         ]);
@@ -142,10 +144,13 @@ export default function NotificationBell({ userId, currentUserId }) {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 10000);
+    // Every 20 s while the app is on screen; nothing while it is in the background, and a refresh on coming back
+    const interval = setInterval(() => { if (!document.hidden) fetchNotifications(); }, 20000);
+    const onVisible = () => { if (!document.hidden) fetchNotifications(); };
+    document.addEventListener('visibilitychange', onVisible);
     // A push arrived while the app is open → refresh now
     window.addEventListener('gcr_refresh_notifications', fetchNotifications);
-    return () => { clearInterval(interval); window.removeEventListener('gcr_refresh_notifications', fetchNotifications); };
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('gcr_refresh_notifications', fetchNotifications); };
   }, [fetchNotifications]);
 
   // Assistive Touch › Notifications opens this panel
@@ -218,9 +223,13 @@ export default function NotificationBell({ userId, currentUserId }) {
             setIsOpen(false);
             const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(n.createdAt));
             window.dispatchEvent(new CustomEvent('gcr_open_work_report', { detail: { period: n.type === 'weekly_report' ? 'week' : 'day', date } }));
+          } else if (userId !== 'ADMIN' && (n.caseId || ['good_morning', 'checkin_reminder'].includes(n.type))) {
+            // Same as tapping the phone notification: open the case (or the Today screen for check-in reminders)
+            setIsOpen(false);
+            window.dispatchEvent(new CustomEvent('gcr_open_case', { detail: { caseId: n.caseId || '', type: n.type } }));
           }
         }}
-        aria-label={`${cleanTitle(n.title)}. ${textMessage}${n.isRead ? '' : '. Unread, tap to mark as read'}`}
+        aria-label={`${cleanTitle(n.title)}. ${textMessage}${n.isRead ? '' : '. Unread'}`}
       >
         <IconTile icon={icon} color={color} size={38} />
         <div className="nc-body">

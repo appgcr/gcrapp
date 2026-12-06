@@ -59,8 +59,16 @@ app.use(bodyParser.json({ limit: `${config.MAX_UPLOAD_SIZE_MB || 50}mb` }));
 app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
 
-// Serve static local uploads
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Serve static local uploads — only pictures (old attendance selfies, shown in the app) and the APK.
+// Bank reports, their manifests and the ML dataset are private: reports are served only through the
+// signed-in report route (GET /api/cases/:id/report), never as a public file anyone could guess.
+app.use('/uploads', (req, res, next) => {
+  let p = '';
+  try { p = decodeURIComponent(req.path).toLowerCase(); } catch (_) { return res.status(404).end(); }
+  if (p.includes('..') || /^\/(reports|ml_training_dataset)(\/|$)/.test(p) || !/\.(jpe?g|png|webp|gif|apk)$/.test(p)) return res.status(404).end();
+  next();
+});
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { dotfiles: 'deny', index: false }));
 
 // Routes
 // ── Request limits (brute force, runaway loops, AI cost) ──

@@ -68,6 +68,8 @@
 .ps-trust span { display: inline-flex; align-items: center; gap: 6px; }
 .ps-trust span + span::before { content: '·'; margin-right: 12px; color: #a5b0c8; font-weight: 800; }
 .ps-trust svg { color: var(--ps-violet); }
+/* Phones: the items wrap, so a "·" would start a line on its own — spacing only */
+@media (max-width: 560px) { .ps-trust { gap: 8px 18px; } .ps-trust span + span::before { display: none; } }
 
 /* hero demo card */
 .ps-hero-card { position: relative; z-index: 1; background: rgba(255,255,255,.85); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.9);

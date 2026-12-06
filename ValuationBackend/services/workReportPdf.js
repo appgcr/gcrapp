@@ -63,7 +63,7 @@ async function workReportPdf(r, { firmName = 'Gouru Valuations', scopeName = '',
 
   // Whose report it is — gold strip
   const isEng = r.kind === 'engineer';
-  const who = isEng ? (r.engineer && r.engineer.name) || 'Engineer' : r.kind === 'branch' ? `${(r.branch && r.branch.name) || scopeName || 'Branch'} Branch` : 'All Branches';
+  const who = isEng ? (r.engineer && r.engineer.name) || 'Engineer' : r.kind === 'branch' ? `${(r.branch && r.branch.name) || scopeName || 'Branch'}${r.branch && r.branch.code ? ` (${r.branch.code})` : ''} Branch` : 'All Branches';
   const sub = isEng ? `Engineer${scopeName ? ` | ${scopeName} Branch` : ''}` : r.kind === 'branch' ? 'Branch performance' : 'Whole office - every branch and engineer';
   rect(M, y - 34, W - 2 * M, 46, { color: C.goldBg, borderColor: C.gold, borderWidth: 0.9 });
   text(who, M + 14, y - 6, { f: bold, size: 15, color: C.goldInk });
@@ -139,7 +139,7 @@ async function workReportPdf(r, { firmName = 'Gouru Valuations', scopeName = '',
   };
   if (Array.isArray(r.branches) && r.branches.length) {
     await table('Branches', [['Branch', 155], ['Present', 62, 'r'], ['Visits', 58, 'r'], ['Reports', 62, 'r'], ['Approved', 70, 'r'], ['Review', 52, 'r'], ['Open', 46, 'r']],
-      r.branches.map((b) => [{ v: b.name, o: { f: bold } }, `${b.totals.present}/${b.totals.engineers}`, b.totals.siteVisits, b.totals.submitted, b.totals.approved, b.totals.waitingReview, b.totals.open]));
+      r.branches.map((b) => [{ v: b.code ? `${b.name} (${b.code})` : b.name, o: { f: bold } }, `${b.totals.present}/${b.totals.engineers}`, b.totals.siteVisits, b.totals.submitted, b.totals.approved, b.totals.waitingReview, b.totals.open]));
   }
   if (Array.isArray(r.engineers) && r.engineers.length) {
     const week = r.period === 'week';

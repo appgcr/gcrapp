@@ -1,6 +1,7 @@
 // Spoken details (office-sheet shaped, from /api/assist/voice-sheet) → the case form's own fields.
 // Pure: returns what to change; the case form applies it. Only what was said is changed.
 import { landRateField } from './LandRateCard';
+import { writeCoOwners } from '../../../utils/coOwners';
 
 const digits = (v) => String(v ?? '').replace(/,/g, '').replace(/[^\d.]/g, '');
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -58,6 +59,9 @@ export function voiceToCase(f = {}, ctx = {}) {
   }
   if (f.ownerRelation) { fatherName = f.ownerRelation; filled.push({ key: 'clientFatherName', label: 'Owner S/o · W/o', value: f.ownerRelation }); }
   put('report.ownerAddress', f.ownerAddress, 'Owner address');
+  // Joint owners → the report's owner 2…6 lines, each with their own S/o · W/o · D/o (the whole list is replaced below)
+  const coOwners = (Array.isArray(f.coOwners) ? f.coOwners : []).filter((o) => o && String(o.name || '').trim()).slice(0, 5);
+  coOwners.forEach((o, i) => filled.push({ key: `_coOwner${i}`, label: `Owner ${i + 2}`, value: [o.name, o.rel].filter(Boolean).join(', ') }));
   if (purchase || f.applicantName) {
     put('report.applicantName', f.applicantName, 'Applicant name');
     put('report.applicantRel', f.applicantRelation, 'Applicant S/o · W/o');
@@ -143,6 +147,9 @@ export function voiceToCase(f = {}, ctx = {}) {
     if (!rest.length) return { ...obj, [h]: value };
     return { ...obj, [h]: setPath(obj?.[h] || {}, rest.join('.'), value) };
   };
-  const patch = (pd) => sets.reduce((acc, [p, v]) => setPath(acc, p, v), pd || {});
-  return { name, fatherName, patch, filled, skipped, paths: sets.map(([p]) => p) };
+  const patch = (pd) => {
+    const out = sets.reduce((acc, [p, v]) => setPath(acc, p, v), pd || {});
+    return coOwners.length ? { ...out, report: writeCoOwners(out.report || {}, coOwners) } : out;
+  };
+  return { name, fatherName, patch, filled, skipped, paths: [...sets.map(([p]) => p), ...(coOwners.length ? ['report.coOwners'] : [])] };
 }

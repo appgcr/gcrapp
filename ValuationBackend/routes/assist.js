@@ -82,14 +82,23 @@ ${vocab}
 ` : ''}Listen carefully and fill ONLY what was clearly said. Use "" for anything not said. Never guess or invent.
 Rules:
 - Names: write them properly capitalised, spelled the usual Indian / Telugu way (e.g. "chanikya reddy" → "Chanikya Reddy").
-- "S/o", "son of", "W/o", "wife of", "D/o", "daughter of", "C/o" → ownerRelation (or applicantRelation for the buyer) as "S/o Maheer", "W/o …", "D/o …".
+- Relations → ownerRelation (or applicantRelation for the buyer), written "S/o Maheer", "D/o …", "W/o …", "H/o …", "C/o …":
+  "S/o" · "son of" · "koduku" · "kumarudu" · "gari abbayi" → S/o;  "D/o" · "daughter of" · "kuthuru" · "kumarthe" · "gari ammayi" → D/o;
+  "W/o" · "wife of" · "bharya" · "sathimani" → W/o;  "H/o" · "husband of" · "bhartha" → H/o;  "C/o" · "care of" → C/o. Keep "Late" ("S/o Late Ramaiah").
+  In Telugu the father / husband is often said FIRST: "Ramaiah koduku Suresh" / "Ramaiah gari abbayi Suresh" → name "Suresh", relation "S/o Ramaiah";
+  "Venkata Reddy bharya Lakshmi" → name "Lakshmi", relation "W/o Venkata Reddy". Never put the relation word or the father's name inside the owner's own name.
+- More than one owner ("owner 1 … owner 2 …", "first owner … second owner …", "joint owners", "A and B", "along with", "iddaru", "mugguru"):
+  the FIRST owner → ownerName + ownerRelation; EVERY other owner → coOwners, in the order said, each with their OWN relation
+  (e.g. "owner 1 Shaik Habeeulla son of Abdul Rahman, owner 2 Shaik Fathima wife of Shaik Habeeulla" → ownerName "Shaik Habeeulla", ownerRelation "S/o Abdul Rahman",
+  coOwners [{"name": "Shaik Fathima", "relation": "W/o Shaik Habeeulla"}]).
+  One relation said for several owners ("A and B sons of C") → give each of them that relation ("S/o C"). Never join two owners into one name.
 - Dates as DD-MM-YYYY. "today" = ${today}, "yesterday" = the day before. Two-digit years mean 20YY (e.g. 23-04-24 → 23-04-2024). Spoken months ("23rd April 2024") → 23-04-2024.
 - Deed / document numbers exactly as spoken with the slash: "123 by 2025", "123 slash 2025" → "123/2025". Survey, door, plot and ward numbers the same way ("2 by 240 dash 45" → "2/240-45").
 - Money in rupees as digits; "lakh" = 100000, "crore" = 10000000 (e.g. "14 lakhs 25 thousand per cent" → marketRatePerCent "1425000").
 - "extent …" / "site extent" / "document extent" → extentDocument. Use extentPlan / netExtentPlan only when "plan" is said with it.
 - "address …" said with the owner (or "owner address") → ownerAddress only. Put a number in doorNo, plotNo, surveyNo or wardNo ONLY when those words were said ("door number …", "plot number …", "survey number …", "ward …"); never copy the owner's address into them. "property address" / "site address" → address.
 - "engineer …" / "inspected by …" → engineerNames (all names, comma separated). "inspection date …" → inspectionDate.
-- "bank …" → bank (the bank or finance company's name as said, e.g. "SBI", "APGB", "Canara", "Shriram"). "branch …" → bankBranch (e.g. "RACPC", "Kadapa Main"). "district …" → district (e.g. "Kadapa", "Y.S.R"). "mobile …" / "phone …" / "cell …" → mobile (10 digits only, no spaces).
+- "bank …" → bank (the bank or finance company's name as said, e.g. "SBI", "APGB", "Canara", "Shriram"), and bankSaid = the bank EXACTLY as the person said it, word for word, before any correction (e.g. "Andhra Bank", "Kenara"). "branch …" → bankBranch (e.g. "RACPC", "Kadapa Main"). "district …" → district (e.g. "Kadapa", "Y.S.R"). "mobile …" / "phone …" / "cell …" → mobile (10 digits only, no spaces).
 - dealType "Purchase" only when a buyer / applicant is mentioned or "purchase" is said; "Mortgage" when said; else "".
 - Boundaries are what lies on each side ("east road, west house of Ramaiah"); measurements are side lengths with their unit ("east 40 feet").
   Write each boundary in FULL exactly as said, ALWAYS with the person's name when one is said: "west plot number 121 site of K. Ramesh" → west "Plot No. 121 site of K. Ramesh";
@@ -101,8 +110,8 @@ Rules:
   roadType one of "CC Road","BT Road","Metal Road"; flooringType one of "Tiles","Granite","Marble","Kadapa slab","Betham cherla" — or "".
 Reply with ONLY this JSON:
 {"transcript": "what was said, written in English letters",
- "dealType": "", "ownerName": "", "ownerRelation": "", "ownerAddress": "", "applicantName": "", "applicantRelation": "", "applicantAddress": "",
- "bank": "", "bankBranch": "", "district": "", "mobile": "", "engineerNames": "", "inspectionDate": "", "deedNo": "", "deedDate": "", "surveyNo": "", "doorNo": "", "wardNo": "", "plotNo": "", "address": "",
+ "dealType": "", "ownerName": "", "ownerRelation": "", "ownerAddress": "", "coOwners": [], "applicantName": "", "applicantRelation": "", "applicantAddress": "",
+ "bank": "", "bankSaid": "", "bankBranch": "", "district": "", "mobile": "", "engineerNames": "", "inspectionDate": "", "deedNo": "", "deedDate": "", "surveyNo": "", "doorNo": "", "wardNo": "", "plotNo": "", "address": "",
  "extentDocument": "", "extentPlan": "", "measurements": {"east": "", "west": "", "north": "", "south": ""}, "boundaries": {"east": "", "west": "", "north": "", "south": ""},
  "netExtentPlan": "", "roadAffectedArea": "", "baNumber": "", "baDate": "", "floorsArea": "", "guidelineRate": "", "assessmentNo": "", "taxAmount": "", "taxName": "",
  "propertyType": "", "structureType": "", "buildingAge": "", "marketRatePerCent": "", "constructionRate": "", "roadWidth": "", "roadType": "", "flooringType": "",
@@ -115,17 +124,21 @@ Reply with ONLY this JSON:
     const fields = {};
     for (const [k, v] of Object.entries(c)) {
       if (k === 'corrections') continue;
+      if (k === 'coOwners') { if (Array.isArray(v) && v.length) fields.coOwners = v; continue; }
       if (k === 'measurements' || k === 'boundaries') {
         const sides = Object.fromEntries(Object.entries(v || {}).filter(([, x]) => String(x || '').trim()));
         if (Object.keys(sides).length) fields[k] = sides;
       } else if (String(v || '').trim()) fields[k] = String(v).trim();
     }
     // Case details that are not on the office sheet (Step 1 of the case: bank branch, district)
-    for (const k of ['bankBranch', 'district', 'mobile']) if (String(out[k] || '').trim()) fields[k] = String(out[k]).trim().slice(0, 120);
+    for (const k of ['bankBranch', 'district', 'mobile', 'bankSaid']) if (String(out[k] || '').trim()) fields[k] = String(out[k]).trim().slice(0, 120);
     // Rule checks: safe fixes made, the rest returned for the engineer to look at
     const Bank = require('../models/Bank');
     const banks = require('mongoose').connection.readyState === 1 ? await Bank.find({}).select('name shortName aliases branches').lean().catch(() => []) : [];
-    const chk = require('../services/voiceChecks').checkVoice(fields, banks);
+    // Banks engineers picked after voice fill got them wrong ("heard X, it was Y")
+    const learnedBanks = banks.length ? (await require('../models/VoiceWord').find({ field: 'bank', branchId: { $in: [(req.user && req.user.branchId) || null, null] } })
+      .sort({ count: -1 }).limit(200).select('heard fixed users trusted').lean().catch(() => [])).filter((w) => w.trusted || (w.users || []).length >= 2) : [];
+    const chk = require('../services/voiceChecks').checkVoice(fields, banks, learnedBanks);
     const has = (k) => { const [a, b] = k.split('.'); return b ? !!(chk.fields[a] && chk.fields[a][b]) : !!chk.fields[a]; };
     const unsure = [...new Set((Array.isArray(out.unsure) ? out.unsure : []).map(String).filter(has))].slice(0, 30);
     res.json({
@@ -165,7 +178,11 @@ router.post('/voice-learn', async (req, res) => {
       if ((fixed.replace(/[^0-9]/g, '').length / fixed.length) > 0.3) continue;
       await VoiceWord.updateOne(
         { branchId, heard: heard.toLowerCase(), fixed },
-        { $inc: { count: 1 }, $set: { lastAt: new Date(), field: String(it.field || '').slice(0, 40) } },
+        {
+          $inc: { count: 1 },
+          $set: { lastAt: new Date(), field: String(it.field || '').slice(0, 40), ...(['ADMIN', 'SUPER_ADMIN'].includes(req.user && req.user.role) ? { trusted: true } : {}) },
+          $addToSet: { users: String((req.user && req.user.id) || '') },
+        },
         { upsert: true },
       ).catch(() => {});
       learned += 1;

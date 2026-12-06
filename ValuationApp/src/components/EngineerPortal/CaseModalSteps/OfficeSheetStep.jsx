@@ -8,6 +8,7 @@ import { ListMessage } from '../../Shared/AppToaster';
 import VoiceSheetFill from './VoiceSheetFill';
 import { ageYears, depPercentFor, tooOldText, MAX_BUILDING_AGE } from '../../../utils/buildingAge';
 import { WaitCard } from '../../Shared/ReadingProgress';
+import { writeCoOwners, MAX_CO_OWNERS } from '../../../utils/coOwners';
 
 // The filled GOURU VALUATION – OFFICE sheet: upload it (Word / PDF / photo), Gouru AI reads it, the
 // engineer checks every value here, then goes on to the site photos.
@@ -19,6 +20,7 @@ export const EMPTY_SHEET = {
   netExtentPlan: '', roadAffectedArea: '', baNumber: '', baDate: '', floorsArea: '', guidelineRate: '', assessmentNo: '', taxAmount: '',
   taxName: '', propertyType: '', structureType: '', buildingAge: '', marketRatePerCent: '', constructionRate: '', roadWidth: '',
   roadType: '', flooringType: '', comments: '', extras: '',
+  coOwners: [], // joint owners 2…6: [{ name, rel }]
 };
 const PROPERTY = ['Independent House', 'Open Site', 'Apartment', 'Open Agriculture Land', 'Industrial Unit'];
 const PROPERTY_LABEL = { 'Independent House': 'House', 'Open Site': 'Open', 'Apartment': 'Apartment', 'Open Agriculture Land': 'Agri', 'Industrial Unit': 'Industrial' };
@@ -55,7 +57,7 @@ export function sheetMissing(s) {
 
 // audioMode: the case is filled by voice (spoken, or an uploaded recording) — the voice card comes first and the paper sheet is optional
 // initialVoice: { unsure, checks, values } from a recording made earlier (Step 1 / New Case) — marked here too
-export default function OfficeSheetStep({ voiceKey, sheet, setSheet, sheetFiles = [], setSheetFiles, audioMode = false, initialVoice = null, onVoiceNote, locked = {}, onNext, onPreview }) {
+export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: caseCoOwners, setCoOwners: setCaseCoOwners, sheetFiles = [], setSheetFiles, audioMode = false, initialVoice = null, onVoiceNote, locked = {}, onNext, onPreview }) {
   const fileRef = useRef(null);
   const camRef = useRef(null);
   const [busy, setBusy] = useState('');
@@ -221,6 +223,11 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, sheetFiles 
           <Field {...p} k="ownerRelation" label="Owner S/o · W/o · D/o" ph="S/o …" />
           <Field {...p} k="ownerAddress" label="Owner address" />
         </>)}
+        {/* Joint owners: the case's own list (the same one Step 1 shows) when the case passes it in */}
+        <CoOwnerFields
+          list={setCaseCoOwners ? (caseCoOwners || []) : (Array.isArray(s.coOwners) ? s.coOwners : [])}
+          hl={voiceKeys}
+          onChange={setCaseCoOwners || ((list) => setSheet((prev) => ({ ...EMPTY_SHEET, ...prev, coOwners: list })))} />
         <Field {...p} k="engineerNames" label="Engineer names" ph="All engineers who inspected" />
         <Field {...p} k="inspectionDate" label="Inspection & valuation date" ph="dd-mm-yyyy" />
       </div>
@@ -329,6 +336,14 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, sheetFiles 
         .os-f span { font-size: 12px; font-weight: 700; color: #475569; }
         .os-f input, .os-f textarea, .os-side input { width: 100%; box-sizing: border-box; min-width: 0; padding: 10px 11px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 15px; font-family: inherit; color: #0f172a; }
         .os-f textarea { resize: vertical; }
+        .os-co { gap: 8px; }
+        .os-co-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+        .os-co-row.hl { border-color: #a7f3d0; background: #ecfdf5; }
+        .os-co-h { display: flex; justify-content: space-between; align-items: center; }
+        .os-co-h button { border: 0; background: none; color: #dc2626; font: inherit; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; padding: 2px 4px; }
+        .os-co input { width: 100%; box-sizing: border-box; min-width: 0; padding: 10px 11px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 15px; font-family: inherit; color: #0f172a; }
+        .os-co-add { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border-radius: 12px; border: 1.5px dashed #2563eb; background: transparent; color: #2563eb; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+        body.dark-theme .os-co-row { background: #1c1c1e; border-color: #3a3a3c; } body.dark-theme .os-co input { background: #000; color: #fff; border-color: #3a3a3c; }
         .os-f.hl input, .os-f.hl textarea, .os-side input.os-hl { border-color: #6366f1; background: #eef2ff; box-shadow: 0 0 0 2px rgba(99,102,241,.18); }
         .os-f.hl span::after { content: ' · by voice'; color: #4f46e5; font-weight: 700; }
         .os-chips.hl button.on { box-shadow: 0 0 0 3px rgba(99,102,241,.35); }
@@ -359,6 +374,26 @@ function Field({ s, set, hl, dbt, k, label, ph, wide, num, area }) {
       {area ? <textarea rows={2} value={s[k]} placeholder={ph} onChange={(e) => set(k, e.target.value)} />
         : <input value={s[k]} placeholder={ph} inputMode={num ? 'decimal' : undefined} onChange={(e) => set(k, e.target.value)} />}
     </label>
+  );
+}
+// Joint owners (owners 2…6), each with their own S/o · W/o · D/o — printed in the bank report
+function CoOwnerFields({ list, onChange, hl }) {
+  const edit = (i, key, v) => onChange(list.map((o, j) => (j === i ? { ...o, [key]: v } : o)));
+  return (
+    <div className="os-f wide os-co">
+      {list.map((o, i) => (
+        <div key={i} className={`os-co-row ${hl && hl.has(`_coOwner${i}`) ? 'hl' : ''}`}>
+          <div className="os-co-h"><span>Owner {i + 2}</span>
+            <button type="button" onClick={() => onChange(list.filter((_, j) => j !== i))} aria-label={`Remove owner ${i + 2}`}><Trash2 size={14} /> Remove</button>
+          </div>
+          <input value={o.name || ''} placeholder="Owner's full name" onChange={(e) => edit(i, 'name', e.target.value)} />
+          <input value={o.rel || ''} placeholder="S/o · W/o · D/o …" onChange={(e) => edit(i, 'rel', e.target.value)} />
+        </div>
+      ))}
+      {list.length < MAX_CO_OWNERS && (
+        <button type="button" className="os-co-add" onClick={() => onChange([...list, { name: '', rel: '' }])}><Plus size={15} /> {list.length ? 'Add another owner' : 'Add joint owner'}</button>
+      )}
+    </div>
   );
 }
 function Chips({ s, set, hl, dbt, k, options, labels }) { // eslint-disable-line no-unused-vars
@@ -396,7 +431,7 @@ export function sheetToCase(s, prev = {}) {
   // "…, Akkayapalli Village Field At …" → Akkayapalli: the word(s) written before "Village"
   const named = /([A-Za-z][A-Za-z.\s]{1,40}?)\s+village\b/i.exec(String(s.address || ''));
   const village = (named ? named[1].split(',').pop() : (placeParts[0] || '')).replace(/\s*\d{6}$/, '').trim();
-  return {
+  const out = {
     ...prev,
     entryMode: 'sheet',
     dealType: s.dealType,
@@ -433,4 +468,9 @@ export function sheetToCase(s, prev = {}) {
     },
     constructionRate: amt(s.constructionRate),
   };
+  // Owners heard / read onto the sheet → the case's owner 2…6 lines (then cleared on the sheet: the case keeps the one list).
+  // No owners on the sheet leaves the case's owners alone.
+  const co = (Array.isArray(s.coOwners) ? s.coOwners : []).filter((o) => o && String(o.name || '').trim());
+  if (co.length) { out.report = writeCoOwners(out.report || {}, co); out.sheet = { ...s, coOwners: [] }; }
+  return out;
 }

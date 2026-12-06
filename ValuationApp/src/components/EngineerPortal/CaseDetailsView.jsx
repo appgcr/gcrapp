@@ -119,11 +119,24 @@ export default function CaseDetailsView({ caseId }) {
     return () => { off(); window.removeEventListener('gcr_cases_changed', onChanged); };
   }, [caseId]);
   const [reloadKey, setReloadKey] = useState(0);
+  const [loadError, setLoadError] = useState('');
   useEffect(() => {
     fetch(`${API_BASE_URL}/api/cases/${caseId}`)
-      .then(res => res.json())
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        // Not this engineer's case any more (moved / reassigned) or deleted: never show the error as a blank case
+        if (!res.ok || !body || body.error || !body.id) {
+          setLoadError(res.status === 403 || res.status === 404
+            ? 'This case is no longer with you — it may have been moved to another branch or given to another engineer. Ask your admin if you need it.'
+            : (body && body.error) || 'Could not open this case. Please try again.');
+          return null;
+        }
+        setLoadError('');
+        return body;
+      })
       .then(data => {
         setCaseData(data);
+        if (!data) { setLoading(false); return; }
         // Submitted / approved cases are locked: show what was filled in. Open cases go to the form.
         if (data && !['Pending', 'Returned'].includes(data.status)) setIsStarted(true);
         setLoading(false);
@@ -152,7 +165,7 @@ export default function CaseDetailsView({ caseId }) {
   if (!caseData) {
     return (
       <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
-        <p>Case not found or error loading.</p>
+        <p>{loadError || 'Case not found or error loading.'}</p>
       </div>
     );
   }

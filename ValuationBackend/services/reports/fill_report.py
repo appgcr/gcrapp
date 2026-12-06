@@ -120,17 +120,23 @@ def show_all_people(doc, fields):
     present = set(TAG.findall(text))
     addr_key = next((k for k in ('owner1Addr', 'ownerAddress', 'owner1AddrLine', 'owner1AddrFull', 'owner1AddrB', 'customerAddr')
                      if k in present), None)
-    if not addr_key:
-        return
     extra = []
     # Owners the layout has its own lines for are filled there; every owner after the last such line is added here
     slots = [int(m.group(1)) for t in present for m in [re.match(r'(?:owner|ownerLine|ownerNum)(\d)', t)] if m]
     top = max(slots + [1])
+    if not addr_key:
+        # No owner-address line (e.g. a layout with ownerLine1…5 only): add the extra owners under the last owner line
+        addr_key = next((k for k in (f'ownerLine{top}', f'owner{top}Rel', f'owner{top}Name') if k in present), None)
+        if not addr_key:
+            return
+    # A layout that numbers its owner lines ("5) Sri …") gets the same numbering for the added owners
+    numbered = bool(re.match(r'^\s*\d+\)', str(fields.get(addr_key) or '')))
     for i in range(top + 1, 7):
         name, rel = fields.get(f'owner{i}Name'), fields.get(f'owner{i}Rel')
         if _real(name):
             name = name.strip().rstrip(',')
-            extra.append(f'{name}, {rel.strip().rstrip(".")}.' if _real(rel) else f'{name}.')
+            line = f'{name}, {rel.strip().rstrip(".")}.' if _real(rel) else f'{name}.'
+            extra.append(f'{i}) {line}' if numbered else line)
     has_app = any(re.match(r'(applicant|customer)', t, re.I) for t in present)
     if not has_app and _real(fields.get('applicantName')):
         name, rel = fields['applicantName'].strip().rstrip(','), fields.get('applicantRel')

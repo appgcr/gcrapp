@@ -263,7 +263,8 @@ async function policyForName(bankName) {
 async function reportFormatFor(bankName) {
   const bank = await findBank(bankName);
   if (!bank) return bankName ? { bankKey: 'other', label: bankName, bankTemplate: false } : null;
-  return { bankKey: bank.format === 'standard' ? norm(bank.shortName || bank.name) : bank.format,
+  // 'standard' must stay standard: a key like "sbi" (from the short name) would be read as SBI's own format
+  return { bankKey: bank.format === 'standard' ? 'standard' : bank.format,
     bankId: bank.id, label: bank.name, bankTemplate: bank.format !== 'standard' };
 }
 

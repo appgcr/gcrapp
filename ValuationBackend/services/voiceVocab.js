@@ -44,6 +44,10 @@ async function build(branchId) {
       const br = (b.branches || []).filter(Boolean);
       return `${b.name}${alt.length ? ` (also said: ${alt.join(', ')})` : ''}${br.length ? ` — branches: ${br.join(', ')}` : ''}`;
     }).join('; '));
+    // Old names people still say (e.g. "Andhra Bank" is NOT Andhra Pradesh Grameena Bank — it is now Union Bank of India)
+    const have = new Set(banks.map((b) => String(b.name).toLowerCase()));
+    const merged = require('./bankMatch').MERGED.filter(([old, now]) => have.has(now.toLowerCase()) && old.length > 4);
+    if (merged.length) lines.push('Old bank names (merged — write the bank it is now): ' + merged.map(([old, now]) => `${old} → ${now}`).join('; '));
   }
   const brs = top(branches, 40);
   if (brs.length) lines.push('Bank branches used before: ' + brs.join(', '));
@@ -53,7 +57,9 @@ async function build(branchId) {
   if (pl.length) lines.push('Areas, villages, colonies and townships of past cases: ' + pl.join(', '));
   const nm = top(names, 150);
   if (nm.length) lines.push('Names from past cases (owners, relations, neighbours): ' + nm.join(', '));
-  const fixes = learned.filter((w) => w.heard && w.fixed).map((w) => `"${w.heard}" → "${w.fixed}"`);
+  // A bank correction is only passed on once 2 people made it (or an admin did) — one wrong pick must not steer everyone
+  const fixes = learned.filter((w) => w.heard && w.fixed && (w.field !== 'bank' || w.trusted || (w.users || []).length >= 2))
+    .map((w) => `"${w.heard}" → "${w.fixed}"`);
   if (fixes.length) lines.push('Corrections engineers made before (when you hear the first, write the second): ' + fixes.join('; '));
   return lines.join('\n').slice(0, 12000);
 }

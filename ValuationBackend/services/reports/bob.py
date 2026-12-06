@@ -40,7 +40,7 @@ def relation(text):
     t = (text or '').strip().rstrip('.')
     if not t:
         return ''
-    if re.match(r'^(s|w|d|c)/o', t, re.I):
+    if re.match(r'^(s|w|d|c|h)/o', t, re.I):
         return t
     return 'S/o. Sri. ' + re.sub(r'^(sri\.?|late)\s*', '', t, flags=re.I)
 

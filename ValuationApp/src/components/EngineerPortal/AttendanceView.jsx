@@ -199,9 +199,9 @@ export default function AttendanceView({ currentUser: initialUser, onOpenCase })
   }, []);
 
   // 4. Fetch Real Assigned Valuation Cases & Pending Inspections from Backend
-  const fetchCaseSummaries = async () => {
+  const fetchCaseSummaries = async (quiet = false) => {
     try {
-      setCaseStats(prev => ({ ...prev, loading: true }));
+      if (!quiet) setCaseStats(prev => ({ ...prev, loading: true }));
       const res = await fetch(`${API_BASE_URL}/api/cases?view=summary`);
       if (res.ok) {
         const data = await res.json();
@@ -241,7 +241,15 @@ export default function AttendanceView({ currentUser: initialUser, onOpenCase })
 
   useEffect(() => {
     fetchCaseSummaries();
-  }, [currentUser?.id]);
+    // A newly assigned case shows up without reopening the app: on a push, a case change, coming back to the app,
+    // and once a minute while the screen is open (quietly — no "—" flicker)
+    const quiet = () => { if (!document.hidden) fetchCaseSummaries(true); };
+    const t = setInterval(quiet, 60000);
+    window.addEventListener('gcr_refresh_notifications', quiet);
+    window.addEventListener('gcr_cases_changed', quiet);
+    document.addEventListener('visibilitychange', quiet);
+    return () => { clearInterval(t); window.removeEventListener('gcr_refresh_notifications', quiet); window.removeEventListener('gcr_cases_changed', quiet); document.removeEventListener('visibilitychange', quiet); };
+  }, [currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 5. Fetch today's logs and history from backend
   const fetchTodayLogs = async () => {
@@ -794,16 +802,18 @@ export default function AttendanceView({ currentUser: initialUser, onOpenCase })
                   <IconTile icon={FileText} color="blue" size={30} />
                   <div className="td-main">
                     <div className="td-title">{ac.clientName || 'Next case'}</div>
-                    <div className="td-sub">{ac.fileNumber || `#${ac.id}`}{ac.bankName ? ` · ${ac.bankName}` : ''}</div>
+                    <div className="td-sub">{caseStats.pendingInspection > 0 ? 'Next visit · ' : ''}{ac.fileNumber || `#${ac.id}`}{ac.bankName ? ` · ${ac.bankName}` : ''}</div>
                   </div>
                   <ChevronRight size={18} className="td-chev" />
                 </button>
               )}
-              <div className="td-row">
+              {/* The total still to visit (the case above is only the next one) — opens the full list */}
+              <button className="td-row td-link" onClick={() => window.dispatchEvent(new CustomEvent('gcr_quick_action', { detail: { action: 'my_cases' } }))}>
                 <IconTile icon={Clock} color="orange" size={30} />
                 <div className="td-main"><div className="td-title">Site visits pending</div></div>
                 <span className="td-value">{caseStats.failed || caseStats.loading ? '—' : caseStats.pendingInspection}</span>
-              </div>
+                <ChevronRight size={18} className="td-chev" />
+              </button>
               <div className="td-row">
                 <IconTile icon={CheckCircle2} color="green" size={30} />
                 <div className="td-main"><div className="td-title">Completed</div></div>

@@ -1,6 +1,6 @@
 import { searchBanks } from '../../../utils/banks';
 import React from 'react';
-import { User, Building, ChevronDown, ChevronRight, Lock, UserPlus, X } from 'lucide-react';
+import { User, Building, ChevronDown, ChevronRight, Lock, UserPlus, X, Loader2 } from 'lucide-react';
 
 export default function Step1CaseSetup({
   top = null, // route choice + "Tell customer": scrolls with the form instead of staying pinned
@@ -42,6 +42,7 @@ export default function Step1CaseSetup({
   // Chips: this engineer's own office first (Kadapa / Proddatur / Vempalle…) plus branches for every office;
   // other towns' branches stay behind "Other towns"
   const [moreTowns, setMoreTowns] = React.useState(false);
+  const [nextBusy, setNextBusy] = React.useState(false); // Next checks the bank, saves and moves on: show it's working (no double taps)
   const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const groups = (chosenBank?.officeBranches || []).filter((g) => (g.names || []).length);
   const filed = new Set(groups.flatMap((g) => g.names).map(normName));
@@ -269,8 +270,9 @@ export default function Step1CaseSetup({
         </select>
       </div>
 
-      <button className="btn-primary" onClick={handleNextToUpload}>
-        Next step <ChevronRight size={18} />
+      <button className="btn-primary" disabled={nextBusy} aria-busy={nextBusy}
+        onClick={async () => { if (nextBusy) return; setNextBusy(true); try { await handleNextToUpload(); } finally { setNextBusy(false); } }}>
+        {nextBusy ? <><Loader2 size={18} className="spin" /> Checking…</> : <>Next step <ChevronRight size={18} /></>}
       </button>
     </div>
   );

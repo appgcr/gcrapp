@@ -157,10 +157,72 @@ function deedNumber(v) {
   if (m) t = `${m[1]}/${m[2]}`;
   return t;
 }
-/** "Sri X, S/o Late Y" → ['Sri X', 'S/o Late Y'] */
+// How a relation is said or written → S/o, D/o, W/o, H/o, C/o (English and Telugu words)
+const RELATIONS = [
+  ['S/o', /^(?:s\s*\/\s*o|s\.\s*o\.?|sons?\s+of|koduku|kodukulu|kumarudu|kumaarudu|abbayi)(?![a-z])\.?\s*/i],
+  ['D/o', /^(?:d\s*\/\s*o|d\.\s*o\.?|daughters?\s+of|kuthuru|koothuru|kumarthe|kumaarthe|ammayi)(?![a-z])\.?\s*/i],
+  ['W/o', /^(?:w\s*\/\s*o|w\.\s*o\.?|wife\s+of|bharya|bhaarya|sathimani)(?![a-z])\.?\s*/i],
+  ['H/o', /^(?:h\s*\/\s*o|h\.\s*o\.?|husband\s+of|bhartha|bharta)(?![a-z])\.?\s*/i],
+  ['C/o', /^(?:c\s*\/\s*o|c\.\s*o\.?|care\s+of)(?![a-z])\.?\s*/i],
+];
+/** "son of late Ramaiah" / "s/o. Ramaiah" / "koduku Ramaiah" → "S/o Late Ramaiah"; a bare name stays as it is */
+function normRelation(v) {
+  const t = String(v || '').replace(/\s+/g, ' ').trim().replace(/^[,.\s]+|[,\s]+$/g, '');
+  if (!t) return '';
+  for (const [code, re] of RELATIONS) {
+    if (re.test(t)) {
+      const rest = t.replace(re, '').replace(/^late\b\.?\s*/i, 'Late ').trim();
+      return rest ? `${code} ${rest}` : '';
+    }
+  }
+  return t;
+}
+const REL_INSIDE = /^(.*?)[,\s]+((?:(?:s|w|d|c|h)\s*\/\s*o(?![a-z])|(?:sons?|daughters?|wife|husband|care)\s+of\b).*)$/i;
+/** "Sri X, S/o Late Y" / "X son of Y" → ['Sri X', 'S/o Late Y'] */
 function splitRelation(name) {
-  const m = /^(.*?)[,\s]+((?:s|w|d|c)\s*\/\s*o\.?\s+.*)$/i.exec(String(name || '').trim());
-  return m ? [m[1].trim().replace(/,$/, ''), m[2].replace(/^(\w)\s*\/\s*o\.?\s*/i, (x, c) => `${c.toUpperCase()}/o `).trim()] : [String(name || '').trim(), ''];
+  const m = REL_INSIDE.exec(String(name || '').trim());
+  return m ? [m[1].trim().replace(/,$/, ''), normRelation(m[2])] : [String(name || '').trim(), ''];
+}
+/** Joint owners (owners 2…6) as said → [{ name, rel }] with each relation written S/o · D/o · W/o · H/o */
+function cleanCoOwners(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : (typeof list === 'string' && list.trim() ? [list] : []))
+    .map((o) => {
+      const item = typeof o === 'string' ? { name: o } : (o || {});   // "Shaik Fathima" as well as { name, relation }
+      const [name, relInName] = splitRelation(tidy(String(item.name || item.ownerName || '')));
+      const rel = normRelation(item.relation || item.rel || relInName);
+      return { name: name.replace(/[,.]$/, ''), rel };
+    })
+    .filter((o) => o.name && o.name.length <= 80 && !/\d{3,}/.test(o.name))
+    .filter((o) => { const k = o.name.toLowerCase().replace(/[^a-z]/g, ''); if (!k || seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, 5);
+}
+
+const FIRM = /\b(?:m\/s|traders|enterprises|industries|company|co|sons(?!\s+of)|brothers(?!\s+of)|associates|agencies|pvt|ltd|limited|llp)\b\.?/i;
+const REL_START = /^(?:(?:s|w|d|c|h)\s*\/\s*o(?![a-z])|(?:s|w|d|c|h)\.\s*o\.?|(?:sons?|daughters?|wife|husband|care|children)\s+of\b|late\b)/i;
+/**
+ * Several owners written in one line → [{ name, rel }] (null when it is one person or a firm).
+ * "Ramesh, Suresh and Mahesh" · "Lakshmi W/o Ramaiah and Suresh S/o Ramaiah" · "Ramesh and Suresh, sons of Venkaiah"
+ */
+function splitOwners(text) {
+  const t = tidy(String(text || ''));
+  // Only when "and" / "&" joins names (a comma alone may be "Name, Place")
+  if (!t || FIRM.test(t) || /\d/.test(t) || !/\s(?:and|&)\s/i.test(t)) return null;
+  const parts = [];
+  for (const seg of t.split(/\s*,\s*|\s+(?:and|&)\s+/i).map((x) => x.trim()).filter(Boolean)) {
+    // "S/o Ramaiah" / "sons of Venkaiah" after a comma belongs to the owner before it
+    if (REL_START.test(seg) && parts.length) parts[parts.length - 1] += `, ${seg}`;
+    else parts.push(seg);
+  }
+  const owners = parts.map((p) => { const [name, rel] = splitRelation(p); return { name: name.replace(/[,.]$/, ''), rel }; })
+    .filter((o) => /[a-z]{3,}/i.test(o.name));
+  if (owners.length < 2 || owners.length > 6) return null;
+  // "A and B, sons of C" → each of them is S/o C
+  if (/\b(?:sons|daughters|children)\s+of\b/i.test(t)) {
+    const shared = [...owners].reverse().find((o) => o.rel);
+    if (shared) owners.forEach((o) => { if (!o.rel) o.rel = shared.rel; });
+  }
+  return owners;
 }
 
 function fromWordRows(rows) {
@@ -263,6 +325,7 @@ Read it and answer ONLY with JSON with these keys (use "" when not written; copy
 The writing may have spelling mistakes: read what was meant (e.g. "Hose" = House, "granit" = Granite, "Mortage" = Mortgage), but copy names, numbers and boundaries exactly as written.
 {"dealType": "Mortgage" or "Purchase" (Purchase when an Applicant (buyer) and a separate owner are written, or Purchase is ticked),
  "ownerName","ownerRelation" (the S/o, W/o or D/o written with the owner's name, e.g. "W/o Sri A. Vishwanath Reddy" — never leave it out),"ownerAddress",
+ "coOwners" (when more than one owner is written: owners 2, 3 … as [{"name": "...", "relation": "S/o …"}], each with their own S/o · W/o · D/o; [] when there is one owner — never join two owners into ownerName),
  "applicantName","applicantRelation" (S/o, W/o or D/o of the applicant),"applicantAddress","bank","engineerNames","inspectionDate","deedNo","deedDate","surveyNo","doorNo","wardNo","plotNo","address",
  "extentDocument","extentPlan","measurements":{"east","west","north","south"},"boundaries":{"east","west","north","south"},"netExtentPlan","roadAffectedArea",
  "baNumber","baDate","floorsArea","guidelineRate" (unit rate per sq.yd),"assessmentNo","taxAmount","taxName",
@@ -304,6 +367,14 @@ function clean(out) {
   }
   if (o.marketRatePerCent && amount(o.marketRatePerCent) < 1000) notes.push(`Market rate per cent looks too small (Rs ${o.marketRatePerCent}) — please check`);
   if (o.deedNo) { const d = deedNumber(o.deedNo); if (d !== o.deedNo) { notes.push(`Deed no: ${o.deedNo.replace(/[,.\s]+$/, '')} → ${d}`); o.deedNo = d; } }
+  // Several owners written in one name ("A, B and C", "A W/o X and B S/o X") → owner 1 + joint owners.
+  // Done before the S/o split below, so one owner's relation never swallows the next owner.
+  const aiCoOwners = cleanCoOwners(out?.coOwners);
+  const lumped = aiCoOwners.length ? null : splitOwners(o.ownerName);
+  if (lumped) {
+    notes.push(`Owners ${lumped.map((x) => x.name).join(', ')} → owner 1 and ${lumped.length - 1} joint owner${lumped.length > 2 ? 's' : ''}`);
+    o.ownerName = lumped[0].rel ? `${lumped[0].name}, ${lumped[0].rel}` : lumped[0].name;
+  }
   // S/o / W/o written with the name
   for (const [nk, rk] of [['ownerName', 'ownerRelation'], ['applicantName', 'applicantRelation']]) {
     const [name, rel] = splitRelation(o[nk]);
@@ -318,6 +389,18 @@ function clean(out) {
     const [rel, ...rest] = o.applicantAddress.split(',');
     o.applicantRelation = o.applicantRelation || rel.trim(); o.applicantAddress = rest.join(',').trim();
   }
+  // "son of X" / "koduku X" / "s.o X" → "S/o X" (same for D/o, W/o, H/o)
+  o.ownerRelation = normRelation(o.ownerRelation);
+  o.applicantRelation = normRelation(o.applicantRelation);
+  // Joint owners (owners 2…6)
+  o.coOwners = lumped ? cleanCoOwners(lumped.slice(1)) : aiCoOwners;
+  // One S/o · D/o said for owners who are brothers / sisters ("A and B, S/o C") → the others get it too (never a W/o or H/o)
+  if (o.coOwners.length && /^(S|D)\/o /.test(o.ownerRelation) && (lumped || /\b(?:sons|daughters|children)\s+of\b/i.test(String(out?.ownerRelation || '')))) {
+    o.coOwners.forEach((c) => { if (!c.rel) c.rel = o.ownerRelation; });
+  }
+  // Owner 1 is never listed again as a joint owner
+  const k1 = o.ownerName.toLowerCase().replace(/[^a-z]/g, '');
+  o.coOwners = o.coOwners.filter((c) => c.name.toLowerCase().replace(/[^a-z]/g, '') !== k1);
   o.corrections = [...(Array.isArray(out?._notes) ? out._notes : []), ...notes];
   return o;
 }
@@ -392,10 +475,15 @@ function merge(a, b) {
   const out = { ...a };
   for (const [k, v] of Object.entries(b || {})) {
     if (v && typeof v === 'object' && !Array.isArray(v)) out[k] = merge(a[k] || {}, v);
-    else if (Array.isArray(v)) out[k] = [...new Set([...(a[k] || []), ...v])];
+    else if (k === 'coOwners' && Array.isArray(v)) {
+      // Same owner read from two files (Word + photo) is listed once
+      const key = (x) => String((x && (x.name || x)) || '').toLowerCase().replace(/[^a-z]/g, '');
+      const seen = new Set((a[k] || []).map(key));
+      out[k] = [...(a[k] || []), ...v.filter((x) => { const kk = key(x); if (!kk || seen.has(kk)) return false; seen.add(kk); return true; })];
+    } else if (Array.isArray(v)) out[k] = [...new Set([...(a[k] || []), ...v])];
     else if (!String(a[k] || '').trim() && v) out[k] = v;
   }
   return out;
 }
 
-module.exports = { readOfficeSheet, readOfficeSheetFiles, fromWordRows, FIELDS, classify, amount, deedNumber, splitRelation, cleanSheet: clean };
+module.exports = { readOfficeSheet, readOfficeSheetFiles, fromWordRows, FIELDS, classify, amount, deedNumber, splitRelation, normRelation, cleanCoOwners, splitOwners, cleanSheet: clean };

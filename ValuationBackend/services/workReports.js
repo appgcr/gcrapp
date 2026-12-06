@@ -100,20 +100,20 @@ async function workReport(period, ymd, scope = {}) {
   }
   const active = { role: 'ENGINEER', status: { $ne: 'Inactive' } };
   if (scope.branchId) {
-    const b = await Branch.findOne({ id: scope.branchId }).select('id name').lean();
+    const b = await Branch.findOne({ id: scope.branchId }).select('id name code').lean();
     const engineers = await User.find({ ...active, branchId: scope.branchId }).select('id username name branchId').lean();
     const rows = await engineerRows(engineers, range);
-    return { ...base, kind: 'branch', branch: b ? { id: b.id, name: b.name } : { id: scope.branchId, name: '' }, totals: await branchTotals([scope.branchId], range, rows), engineers: rows };
+    return { ...base, kind: 'branch', branch: b ? { id: b.id, name: b.name, code: b.code || '' } : { id: scope.branchId, name: '', code: '' }, totals: await branchTotals([scope.branchId], range, rows), engineers: rows };
   }
   const [branches, engineers] = await Promise.all([
-    Branch.find({ status: { $ne: 'Inactive' } }).select('id name').sort({ name: 1 }).lean(),
+    Branch.find({ status: { $ne: 'Inactive' } }).select('id name code').sort({ name: 1 }).lean(),
     User.find(active).select('id username name branchId').lean(),
   ]);
   const rows = await engineerRows(engineers, range);
   const perBranch = [];
   for (const b of branches) {
     const r = rows.filter((x) => x.branchId === b.id);
-    perBranch.push({ id: b.id, name: b.name, totals: await branchTotals([b.id], range, r) });
+    perBranch.push({ id: b.id, name: b.name, code: b.code || '', totals: await branchTotals([b.id], range, r) });
   }
   return { ...base, kind: 'all', totals: await branchTotals(null, range, rows), branches: perBranch, engineers: rows };
 }

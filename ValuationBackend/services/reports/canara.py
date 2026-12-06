@@ -26,7 +26,7 @@ def owners(f, case, rep):
     bob.owners(f, case, rep)
     for n in (1, 2, 3):
         if f[f'ownerLine{n}'] != DROP:
-            f[f'ownerLine{n}'] = re.sub(r'\. ([SWDC]/o)', r', \1', f[f'ownerLine{n}'])
+            f[f'ownerLine{n}'] = re.sub(r'\. ([SWDCH]/o)', r', \1', f[f'ownerLine{n}'])
 
 
 def ext_line(c):

@@ -44,22 +44,30 @@ function parseDate(v) {
 }
 
 /**
- * fields: what Gouru AI heard (sheet keys + bankBranch, district, mobile); banks: the bank list.
+ * fields: what Gouru AI heard (sheet keys + bankBranch, district, mobile); banks: the bank list;
+ * learned: [{ heard, fixed }] bank corrections engineers made before.
  * → { fields (with safe fixes), fixes: ["SBI → State Bank of India"], checks: [{ field, text }] }
  */
-function checkVoice(fields, banks = []) {
+function checkVoice(fields, banks = [], learned = []) {
   const f = { ...fields };
   const fixes = [];
   const checks = [];
   const check = (field, text) => checks.push({ field, text });
 
+  const bankSaid = f.bankSaid; delete f.bankSaid;
   // Bank: short names and other spellings → the name in the bank list; branch → that bank's own spelling
   let bank = null;
   if (f.bank) {
-    const said = n(f.bank);
-    bank = banks.find((b) => n(b.name) === said || n(b.shortName) === said || (b.aliases || []).some((a) => n(a) === said))
-      || banks.find((b) => said.length >= 4 && (n(b.name).startsWith(said) || said.startsWith(n(b.name))));
-    if (bank && bank.name !== f.bank) { fixes.push(`${f.bank} → ${bank.name}`); f.bank = bank.name; }
+    // What was actually said (a correction is learned from this, never from a matched name)
+    f.bankHeard = bankSaid || f.bank;
+    // Short names, old names of merged banks, words in another order, small mishearings, past corrections
+    const { findBank } = require('./bankMatch');
+    // A correction engineers agreed on is keyed by what was SAID ("Andhra" → the bank they picked): check that first
+    const bySaid = bankSaid && learned.length ? findBank(banks, bankSaid, learned) : null;
+    const hit = (bySaid && bySaid.how === 'learned' ? bySaid : null) || findBank(banks, f.bank, learned);
+    bank = hit ? hit.bank : null;
+    if (bank && bank.name !== f.bank) { fixes.push(`${f.bank} → ${bank.name}${hit.how === 'merged' ? ' (merged bank)' : ''}`); f.bank = bank.name; }
+    if (!bank && banks.length) check('bank', `Bank "${f.bank}" is not in the bank list — please pick it from the list.`);
   }
   if (bank && f.bankBranch && Array.isArray(bank.branches)) {
     const said = n(f.bankBranch);

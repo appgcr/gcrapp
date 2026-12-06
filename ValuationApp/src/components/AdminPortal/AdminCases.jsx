@@ -12,7 +12,7 @@ import { API_BASE_URL } from '../../config/api';
 import { authHeaders, errorFrom } from '../Shared/authHeaders';
 import { STAGES, stageOf } from '../Shared/caseStages';
 import { isSuperAdmin, getBranchScope } from '../../utils/session';
-import { useBanks, matchBank, searchBanks } from '../../utils/banks';
+import { useBanks, matchBank, searchBanks, resolveTypedBank } from '../../utils/banks';
 import { reportFileName } from '../../utils/reportFileName';
 import { useProvideScreenActions } from '../../utils/screenActions';
 
@@ -134,11 +134,11 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
   useEffect(() => {
     fetchData();
     
-    // Set up polling for real-time updates every 10 seconds
-    const intervalId = setInterval(fetchData, 10000);
-    
-    // Cleanup interval on unmount
-    return () => clearInterval(intervalId);
+    // Refresh every 10 seconds while the app is on screen (nothing in the background), and on coming back
+    const intervalId = setInterval(() => { if (!document.hidden) fetchData(); }, 10000);
+    const onVisible = () => { if (!document.hidden) fetchData(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(intervalId); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
   // Update effect to handle default filters from dashboard clicks
@@ -205,7 +205,15 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
     }
 
     // The bank must be one from the list (typed short names like "APGB" are matched)
-    const chosenBank = newTask.bankName.trim() ? matchBank(bankRecords, newTask.bankName) : null;
+    // Exact / short / old merged names are taken; a close match ("Kenara") is suggested first
+    const typedBank = newTask.bankName.trim() ? resolveTypedBank(bankRecords, newTask.bankName) : {};
+    if (!typedBank.bank && typedBank.suggest) {
+      setNewTask({ ...newTask, bankName: typedBank.suggest.name });
+      toast(`Did you mean “${typedBank.suggest.name}”? Check the bank and save again.`, { duration: 6000 });
+      return;
+    }
+    if (typedBank.note) toast(typedBank.note, { duration: 5000 });
+    const chosenBank = typedBank.bank || null;
     if (newTask.bankName.trim() && !chosenBank) {
       toast.error(`“${newTask.bankName.trim()}” is not in the bank list. Pick one from the list${superAdmin ? ' or add it in Settings → Banks' : ' — ask the Super Admin to add it'}.`);
       return;
@@ -319,7 +327,7 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
   });
 
   const filteredBanks = searchBanks(bankRecords, newTask.bankName).map(b => b.name);
-  const pickedBank = matchBank(bankRecords, newTask.bankName);
+  const pickedBank = resolveTypedBank(bankRecords, newTask.bankName).bank || null;
 
   // Workflow tabs (every case appears in exactly one)
   const TAB_FOR_STAGE = { unassigned: 'NEW', field: 'FIELD', review: 'REVIEW', returned: 'RETURNED', approved: 'DONE', rejected: 'DONE' };
