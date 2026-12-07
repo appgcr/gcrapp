@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { FileUp, Camera, Loader2, FileText, CheckCircle2, RefreshCw, ArrowRight, Eye, Plus, Trash2 } from 'lucide-react';
+import { FileUp, Camera, Loader2, FileText, CheckCircle2, RefreshCw, ArrowRight, Eye, Plus, Trash2, Mic } from 'lucide-react';
 import { API_BASE_URL } from '../../../config/api';
 import { authHeaders } from '../../Shared/authHeaders';
 import { uploadDocumentFile, resolveDocUrl, formatMB } from '../../../utils/docFiles';
@@ -57,7 +57,7 @@ export function sheetMissing(s) {
 
 // audioMode: the case is filled by voice (spoken, or an uploaded recording) — the voice card comes first and the paper sheet is optional
 // initialVoice: { unsure, checks, values } from a recording made earlier (Step 1 / New Case) — marked here too
-export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: caseCoOwners, setCoOwners: setCaseCoOwners, sheetFiles = [], setSheetFiles, audioMode = false, initialVoice = null, onVoiceNote, locked = {}, onNext, onPreview }) {
+export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: caseCoOwners, setCoOwners: setCaseCoOwners, sheetFiles = [], setSheetFiles, audioMode = false, initialVoice = null, recordings = 0, onVoiceNote, locked = {}, onNext, onPreview }) {
   const fileRef = useRef(null);
   const camRef = useRef(null);
   const [busy, setBusy] = useState('');
@@ -156,14 +156,34 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: c
   const built = isBuilt(s.propertyType);
 
   const voiceCard = <VoiceSheetFill storeKey={voiceKey} setSheet={setSheet} emptySheet={EMPTY_SHEET} onFilled={onVoice} allowUpload big={audioMode} missing={sheetMissing(s)} onVoiceNote={onVoiceNote} />;
+  // Already recorded (New Case or earlier): don't ask for the voice again — show that it's done, the rest on tap
+  // (decided when the page opens: a recording made here keeps its card, with what Gouru AI filled)
+  const [hadRecording] = useState(() => recordings > 0);
+  const recorded = audioMode && hadRecording;
+  const [moreVoice, setMoreVoice] = useState(false);
+  const [showSheetUp, setShowSheetUp] = useState(false);
+  const sheetUpHidden = recorded && !sheetFiles.length && !busy && !showSheetUp;
 
   return (
     <div className="os">
-      {audioMode && voiceCard}
+      {recorded && !moreVoice && (
+        <div className="os-rec">
+          <span className="os-rec-i"><CheckCircle2 size={22} /></span>
+          <div className="os-rec-t">
+            <b>Filled from your recording{recordings > 1 ? `s (${recordings})` : ''}</b>
+            <small>No need to record again. Check the details below and tap Next.</small>
+          </div>
+          <div className="os-rec-b">
+            <button type="button" onClick={() => setMoreVoice(true)}><Mic size={15} /> Speak more</button>
+            {sheetUpHidden && <button type="button" onClick={() => setShowSheetUp(true)}><FileUp size={15} /> Office sheet</button>}
+          </div>
+        </div>
+      )}
+      {audioMode && (!recorded || moreVoice) && voiceCard}
       <input ref={fileRef} type="file" hidden multiple accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ''; add(fs); }} />
       <input ref={camRef} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { const fs = Array.from(e.target.files || []); e.target.value = ''; add(fs); }} />
 
-      <div className={`os-up ${sheetFiles.length ? 'done' : ''}`}>
+      <div className={`os-up ${sheetFiles.length ? 'done' : ''}`} style={sheetUpHidden ? { display: 'none' } : undefined}>
         {busy ? (
           <div style={{ width: '100%' }}>
             <WaitCard busy title={busy.replace(/…$/, '')} expectSec={35}
@@ -323,6 +343,13 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: c
         .os-fn b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .os-fn small { font-size: 12px; color: #64748b; }
         .os-mini { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #cbd5e1; background: #fff; color: #334155; display: grid; place-items: center; cursor: pointer; flex-shrink: 0; }
+        .os-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+        .os-rec-i { color: #16a34a; display: grid; place-items: center; }
+        .os-rec-t { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; } .os-rec-t b { font-size: 15px; color: #14532d; } .os-rec-t small { font-size: 12.5px; color: #3f6212; line-height: 1.35; }
+        .os-rec-b { display: flex; gap: 8px; flex-wrap: wrap; }
+        .os-rec-b button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #cbd5e1; background: #fff; color: #1d4ed8; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+        body.dark-theme .os-rec { background: #052e16; border-color: #166534; } body.dark-theme .os-rec-t b { color: #bbf7d0; } body.dark-theme .os-rec-t small { color: #86efac; }
+        body.dark-theme .os-rec-b button { background: #000; border-color: #3a3a3c; color: #60a5fa; }
         .os-fix { border: 1px solid #fde68a; background: #fffbeb; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #78350f; }
         .os-fix b { display: block; margin-bottom: 4px; }
         .os-fix ul { margin: 0; padding-left: 18px; } .os-fix li { margin: 2px 0; }

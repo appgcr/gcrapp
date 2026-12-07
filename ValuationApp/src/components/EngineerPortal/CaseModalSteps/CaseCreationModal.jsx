@@ -2068,6 +2068,7 @@ export default function CaseCreationModal({
                 setSheetFiles={setSheetFiles}
                 audioMode={audioMode}
                 initialVoice={voiceMeta}
+                recordings={(uploadedDocs.voiceNotes || []).length}
                 onVoiceNote={addVoiceNote}
                 locked={lockedFields}
                 onNext={finishSheet}

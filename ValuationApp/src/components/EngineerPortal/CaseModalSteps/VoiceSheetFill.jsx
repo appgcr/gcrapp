@@ -168,6 +168,8 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
     if (storeKey) {
       localforage.getItem(storeKey).then((saved) => {
         if (!mounted.current || !saved || !Array.isArray(saved.segments) || !saved.segments.length) return;
+        // A second or two is a mistaken tap, not a recording: drop it instead of offering it again
+        if ((saved.secs || 0) < 3) { forget(); return; }
         segments.current = saved.segments;
         savedSecs.current = saved.secs || 0;
         setSecs(savedSecs.current);
