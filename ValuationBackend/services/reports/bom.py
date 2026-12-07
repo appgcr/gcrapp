@@ -36,6 +36,15 @@ DEFAULTS = {
 }
 
 
+def partner_parts(partner):
+    p = str(partner or '').strip().rstrip('.')
+    if not p:
+        return {'partnerLabel': DROP, 'partnerName': DROP, 'partnerRel': DROP}
+    bits = re.split(r',?\s*(?=(?:s|w|d|c|h)\s*/\s*o\b)', p, maxsplit=1, flags=re.I)
+    name, rel = bits[0].strip().rstrip(','), (bits[1].strip() if len(bits) > 1 else '')
+    return {'partnerLabel': 'MANAGING PARTNER :-', 'partnerName': f' {name},' if rel else f' {name}.', 'partnerRel': f' {rel}.' if rel else DROP}
+
+
 def build_apartment(case, temps, bank=None):
     pd = case.get('propertyDetails') or {}
     rep = pd.get('report') or {}
@@ -71,8 +80,9 @@ def build_apartment(case, temps, bank=None):
     parking = num(rep.get('carParkingValue'))
     total = composite + parking
     fmv, _, _ = bob.final_values(f, case, rep, 'apartment', total, step=1000, bank=BANK)
-    builder = rep.get('builderName') or rep.get('firmName')
-    partner = rep.get('managingPartner')
+    # Builder and managing partner are typed on the Site step (propertyDetails); older cases have them on the report
+    builder = rep.get('builderName') or pd.get('builderName') or rep.get('firmName')
+    partner = rep.get('managingPartner') or pd.get('managingPartner')
     app, app_rel = rep.get('applicantName'), bob.relation(rep.get('applicantRel'))
     loc = (f'Door No : {door}, (Survey No.’s : {survey}), {landmark}, ' + (f' Near {near}, ' if near else '')
            + f'{village} Village Field  At  {lb} of  {dotted(district)} (Dt).')
@@ -83,6 +93,13 @@ def build_apartment(case, temps, bank=None):
         'floorsDesc': rep.get('floorsDesc') or '---', 'floorsShort': rep.get('floorsShort') or rep.get('floorsDesc') or '---',
         'builderUpper': (builder or '---').upper() + ' ', 'partnerLine': f'MANAGING PARTNER :- {partner}' if partner else DROP,
         'ownerLine1': '              ' + f['ownerLine1'].strip(),
+        # The bank's own layout: the name large (dark red, italic), the S/o · W/o after it smaller in black
+        'owner1BigName': '              ' + (f'{f["owner1Name"]},' if f.get('owner1Rel') not in (None, DROP, '') else f'{f["owner1Name"]}.'),
+        'owner1RelSmall': (f' {f["owner1Rel"].rstrip(".")}.' if f.get('owner1Rel') not in (None, DROP, '') else DROP),
+        'applicantBigName': (('   ' + apgb.title_for(app, rep.get('applicantRel')) + (',' if app_rel else '.')) if app else DROP),
+        # "MANAGING PARTNER :- Sri X, S/o Sri Y." — label, the name large (dark red, italic), the S/o small
+        **partner_parts(partner),
+        'applicantRelSmall': (f' {app_rel.rstrip(".")}.' if app and app_rel else DROP),
         'applicantLabel': 'Applicant :-' if app else DROP,
         'applicantLine': (f'   {app}, {app_rel.rstrip(".")}.' if app_rel else f'   {app}') if app else DROP,
         'applicantAddr': (rep.get('applicantAddr') or ' ') if app else DROP,

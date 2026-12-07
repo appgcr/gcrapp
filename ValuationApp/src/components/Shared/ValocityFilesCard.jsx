@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Paperclip, Camera, X, Loader2, ListChecks, FileText, Image as ImageIcon, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { DOC_ACCEPT, resolveDocUrl } from '../../utils/docFiles';
-import { loadValocityFiles, addValocityUploads, addValocityFromCase, removeValocityFile } from '../../utils/valocityFiles';
+import { loadValocityFiles, addValocityUploads, addValocityFromCase, removeValocityFile, PORTALS } from '../../utils/valocityFiles';
 
 const DOC_LABEL = {
   bankDocs: 'From the bank', officeSheet: 'Office sheet', saleDeed: 'Sale deed', buildingPlan: 'Building plan',
@@ -17,7 +17,8 @@ const relative = (u) => String(u || '').replace(/^https?:\/\/[^/]+/, '');
  * and attaches just these there). Add new files / photos, or tick files already on the case.
  * caseInfo: { id, fileNumber, clientName, createdAt } · documents: { saleDeed: [page…] … } · photos: [url | { url }]
  */
-export default function ValocityFilesCard({ caseInfo, documents = {}, photos = [] }) {
+export default function ValocityFilesCard({ caseInfo, documents = {}, photos = [], portal = 'valocity' }) {
+  const P = PORTALS[portal] || 'Valocity'; // 'Valocity' | 'LIC VYOM'
   const [files, setFiles] = useState(null);
   const [busy, setBusy] = useState('');
   const [picking, setPicking] = useState(false);
@@ -34,7 +35,7 @@ export default function ValocityFilesCard({ caseInfo, documents = {}, photos = [
   const upload = async (list) => {
     if (!list.length) return;
     setBusy(`Uploading ${list.length} file${list.length > 1 ? 's' : ''}…`);
-    try { setFiles(await addValocityUploads(caseInfo, list, (files || []).length)); toast.success('Added to Valocity files'); }
+    try { setFiles(await addValocityUploads(caseInfo, list, (files || []).length, portal)); toast.success(`Added to ${P} files`); }
     catch (e) { toast.error(e.message); }
     finally { setBusy(''); }
   };
@@ -53,7 +54,7 @@ export default function ValocityFilesCard({ caseInfo, documents = {}, photos = [
     const items = choices.filter((c) => ticked.includes(c.key)).map(({ name, url, type, size }) => ({ name, url, type, size }));
     if (!items.length) return;
     setBusy('Adding…');
-    try { setFiles(await addValocityFromCase(id, items)); setTicked([]); setPicking(false); toast.success(`${items.length} added to Valocity files`); }
+    try { setFiles(await addValocityFromCase(id, items.map((x) => ({ ...x, portal })))); setTicked([]); setPicking(false); toast.success(`${items.length} added to ${P} files`); }
     catch (e) { toast.error(e.message); }
     finally { setBusy(''); }
   };
@@ -66,13 +67,13 @@ export default function ValocityFilesCard({ caseInfo, documents = {}, photos = [
   return (
     <div className="vf">
       <div className="vf-h">
-        <div><b>Valocity files</b><small>Only these go to the Valocity portal. The sale deed, selfie and other files stay in Gouru.</small></div>
+        <div><b>{P} files</b><small>Only these go to the {P} portal. The sale deed, selfie and other files stay in Gouru.</small></div>
       </div>
       <input ref={fileInput} type="file" multiple hidden accept={DOC_ACCEPT} onChange={(e) => { const l = Array.from(e.target.files || []); e.target.value = ''; upload(l); }} />
       <input ref={camInput} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { const l = Array.from(e.target.files || []); e.target.value = ''; upload(l); }} />
 
       {files === null ? <div className="vf-empty"><Loader2 size={16} className="spin" /></div> : files.length === 0 ? (
-        <div className="vf-empty">No Valocity files yet.</div>
+        <div className="vf-empty">No {P} files yet.</div>
       ) : (
         <div className="vf-list">
           {files.map((f) => (
@@ -104,7 +105,7 @@ export default function ValocityFilesCard({ caseInfo, documents = {}, photos = [
               </button>
             );
           })}
-          <button type="button" className="vf-add" onClick={addTicked} disabled={!ticked.length || !!busy}>Add {ticked.length || ''} to Valocity files</button>
+          <button type="button" className="vf-add" onClick={addTicked} disabled={!ticked.length || !!busy}>Add {ticked.length || ''} to {P} files</button>
         </div>
       )}
 

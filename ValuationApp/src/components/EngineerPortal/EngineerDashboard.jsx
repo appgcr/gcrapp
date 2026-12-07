@@ -1,11 +1,12 @@
 import { API_BASE_URL } from '../../config/api';
 import React, { useState, useEffect } from 'react';
-import { Navigation, FileText, CloudUpload, RefreshCw, WifiOff, AlertTriangle, ChevronRight, Phone, CalendarCheck, Clock, MapPin, Send } from 'lucide-react';
+import { Navigation, FileText, CloudUpload, RefreshCw, WifiOff, AlertTriangle, ChevronRight, Phone, CalendarCheck, Clock, MapPin, Send , Trophy } from 'lucide-react';
 import IconTile from '../Shared/IconTile';
 import './AttendanceView.css';
 import localforage from 'localforage';
 import toast from 'react-hot-toast';
 import { getPendingOfflineQueue, syncPendingCases, subscribeSyncStatus } from '../../services/offlineSyncService';
+import { LeaderboardSheet, useLeaderboardTop } from '../Shared/Leaderboard';
 
 export default function EngineerDashboard({ currentUser, onOpenCase }) {
   // Greeting name: the person's first real name — skips initials ("K.") and placeholder words
@@ -161,6 +162,8 @@ export default function EngineerDashboard({ currentUser, onOpenCase }) {
         <div><b style={{ color: '#008300' }}>{approved.length}</b><span>Approved</span></div>
       </div>
 
+      <LeaderboardCard />
+
       {/* Sent back by the admin */}
       {returned.length > 0 && (
         <>
@@ -238,5 +241,27 @@ export default function EngineerDashboard({ currentUser, onOpenCase }) {
         ))}
       </div>
     </div>
+  );
+}
+
+// Leaderboard card: your place this month (tap → full leaderboard of your branch)
+function LeaderboardCard() {
+  const top = useLeaderboardTop();
+  const [open, setOpen] = React.useState(false);
+  if (!top) return null;
+  const me = top.mine;
+  return (
+    <>
+      <button type="button" className="td-group" onClick={() => setOpen(true)}
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit', marginTop: 12 }}>
+        <IconTile icon={Trophy} color="orange" size={34} />
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <b style={{ fontSize: 15 }}>{me && me.rank ? `You're #${me.rank} this month · ${me.points} points` : 'Leaderboard'}</b>
+          <small style={{ fontSize: 12.5, color: '#64748b' }}>{top.leader ? `Leading: ${top.leader.name} (${top.leader.points} points)` : 'Get reports approved to earn points'}</small>
+        </span>
+        <ChevronRight size={18} className="td-chev" />
+      </button>
+      {open && <LeaderboardSheet onClose={() => setOpen(false)} />}
+    </>
   );
 }

@@ -67,9 +67,13 @@ Reply with ONLY this JSON:
 // Only what was said comes back; values go through the same clean-up as a read paper sheet.
 router.post('/voice-sheet', async (req, res) => {
   try {
-    const { audio } = req.body || {};
-    if (!/^data:audio\/[a-z0-9.+-]+(?:;[^;,]+=[^;,]*)*;base64,/i.test(String(audio || ''))) return res.status(400).json({ error: 'No recording received.' });
-    if (String(audio).length > 12 * 1024 * 1024) return res.status(413).json({ error: 'Recording is too long. Keep it under 2 minutes.' });
+    // { audio } one recording (older apps: a WAV), or { audios: [...] } the phone's own pieces as recorded
+    // (WebM / MP4 / Ogg — before and after a pause or a call), in order
+    const body = req.body || {};
+    const parts = (Array.isArray(body.audios) ? body.audios : [body.audio]).filter(Boolean).map(String).slice(0, 20);
+    const AUDIO_URL = /^data:audio\/[a-z0-9.+-]+(?:;[^;,]+=[^;,]*)*;base64,/i;
+    if (!parts.length || !parts.every((u) => AUDIO_URL.test(u))) return res.status(400).json({ error: 'No recording received.' });
+    if (parts.reduce((a, u) => a + u.length, 0) > 12 * 1024 * 1024) return res.status(413).json({ error: 'Recording is too long. Keep it under 4 minutes.' });
     if (!aiOn()) return res.status(503).json({ error: 'Voice fill needs Gouru AI, which is switched off on this server.' });
     const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
     const today = `${String(ist.getUTCDate()).padStart(2, '0')}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-${ist.getUTCFullYear()}`;
@@ -116,7 +120,8 @@ Reply with ONLY this JSON:
  "netExtentPlan": "", "roadAffectedArea": "", "baNumber": "", "baDate": "", "floorsArea": "", "guidelineRate": "", "assessmentNo": "", "taxAmount": "", "taxName": "",
  "propertyType": "", "structureType": "", "buildingAge": "", "marketRatePerCent": "", "constructionRate": "", "roadWidth": "", "roadType": "", "flooringType": "",
  "comments": "", "extras": "", "unsure": []}`;
-    const out = await askJson(prompt, [audio], { timeoutMs: 70000, fast: true });
+    const inParts = parts.length > 1 ? `\nThe recording comes in ${parts.length} parts, in order (the engineer paused or took a call between them) — treat them as one recording.` : '';
+    const out = await askJson(prompt + inParts, parts, { timeoutMs: 70000, fast: true });
     if (!out) return res.status(503).json({ error: require('../services/aiStatus').failMessage('Gouru AI is busy. Please try again in a minute or type the details.') });
     const { cleanSheet } = require('../services/officeSheet');
     const c = cleanSheet(out);

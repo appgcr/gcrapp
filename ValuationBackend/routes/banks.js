@@ -46,7 +46,7 @@ function clean(body = {}) {
     out.email = e;
   }
   if (body.autoSend !== undefined) out.autoSend = !!body.autoSend;
-  if (body.portal !== undefined) out.portal = body.portal === 'valocity' ? 'valocity' : '';
+  if (body.portal !== undefined) out.portal = ['valocity', 'vyom'].includes(body.portal) ? body.portal : ''; // vyom = LIC HFL VYOM
   if (body.revalYears !== undefined) {
     const n = Math.round(Number(body.revalYears));
     if (!Number.isFinite(n) || n < 0 || n > 10) throw new Error('Revaluation must be every 0–10 years.');

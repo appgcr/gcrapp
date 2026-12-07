@@ -847,7 +847,7 @@ def main(args):
     """python3 make_templates.py [apgb|bob] [format …]   (default: apgb, all formats)"""
     bank = 'apgb'
     if args and args[0] in ('apgb', 'bob', 'boi', 'bom', 'canara', 'cbi', 'indian', 'iob', 'karnataka', 'pnb', 'sbi', 'union', 'uco',
-                            'shriram'):
+                            'shriram', 'lichfl'):
         bank, args = args[0], args[1:]
     formats = FORMATS
     if bank != 'apgb':

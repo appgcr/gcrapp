@@ -342,6 +342,7 @@ function BankSheet({ bank, formats, onClose, onSaved }) {
             <select value={form.portal} onChange={set('portal')}>
               <option value="">None</option>
               <option value="valocity">Valocity</option>
+              <option value="vyom">LIC HFL VYOM</option>
             </select>
           </label>
           <label className="fs-row">
@@ -352,7 +353,7 @@ function BankSheet({ bank, formats, onClose, onSaved }) {
             </select>
           </label>
         </div>
-        <p className="fs-foot">Revaluation: Revaluation Radar lists this bank’s properties when they are due and reminds you on the 1st of each month.{form.portal === 'valocity' ? ' Valocity: this bank’s cases get a “Valocity files” list, and only those files go to the Valocity portal.' : ''}</p>
+        <p className="fs-foot">Revaluation: Revaluation Radar lists this bank’s properties when they are due and reminds you on the 1st of each month.{form.portal === 'valocity' ? ' Valocity: this bank’s cases get a “Valocity files” list, and only those files go to the Valocity portal.' : form.portal === 'vyom' ? ' LIC VYOM: this lender’s cases get a “LIC VYOM files” list, and only those files go to the VYOM portal.' : ''}</p>
 
         <div className="fs-section">Our fee (₹, before GST)</div>
         <div className="fs-group">

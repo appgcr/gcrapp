@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Bell, HelpCircle, X, Mail, Phone, ChevronRight, ChevronLeft, Clock, BarChart3, Fingerprint, KeyRound, Landmark, FileImage, PenTool, DatabaseBackup, ListChecks } from 'lucide-react';
 import LetterheadSettings from '../Shared/LetterheadSettings';
 import SignatureSettings from '../Shared/SignatureSettings';
+import ValuerSignatures from './ValuerSignatures';
 import BanksSettings from './BanksSettings';
 import pkg from '../../../package.json';
 import { isSuperAdmin, roleLabel } from '../../utils/session';
@@ -164,7 +165,7 @@ export default function AdminSettings({ currentUser, handleLogout }) {
   const name = currentUser?.name || 'Admin User';
   const initials = name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'A';
 
-  const titles = { notifications: 'Notifications', reminders: 'Automatic Reminders', insights: 'Alert Insights', banks: 'Banks', letterhead: 'Letterhead & Valuer', signature: 'Digital Signature', backup: 'Database backup', delivery: 'Notification delivery', fillmodes: 'Case fill options' };
+  const titles = { notifications: 'Notifications', reminders: 'Automatic Reminders', insights: 'Alert Insights', banks: 'Banks', letterhead: 'Letterhead & Valuer', signature: 'Digital Signature', valuers: 'Valuers', backup: 'Database backup', delivery: 'Notification delivery', fillmodes: 'Case fill options' };
 
   if (page !== 'main') {
     return (
@@ -194,6 +195,7 @@ export default function AdminSettings({ currentUser, handleLogout }) {
         {page === 'delivery' && <DeliveryCheckCard />}
         {page === 'fillmodes' && <FillModesByBranch />}
         {page === 'signature' && <SignatureSettings />}
+        {page === 'valuers' && <ValuerSignatures />}
         {page === 'letterhead' && <LetterheadSettings branchId={currentUser?.branchId} branchName={currentUser?.branchInfo?.name} />}
         <IosSettingsStyles />
       </div>
@@ -238,6 +240,7 @@ export default function AdminSettings({ currentUser, handleLogout }) {
       <div className="ios-section">Signature</div>
       <div className="ios-group">
         <Row icon={PenTool} color="indigo" label="Digital Signature" onClick={() => open('signature')} />
+        {isSuperAdmin(currentUser) && <Row icon={PenTool} color="green" label="Valuers (letterhead & signature)" onClick={() => open('valuers')} />}
       </div>
       <p className="ios-footnote">Your signature is printed on every report you approve, as the valuer’s signature.</p>
 

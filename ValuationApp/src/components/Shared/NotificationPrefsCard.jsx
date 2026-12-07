@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  BellRing, FilePlus2, RotateCcw, CheckCircle2, MapPin, Clock, FileCheck2, Inbox, AlertTriangle, Sunrise, Megaphone, Lock, Sun, FileBarChart, Radar, Send, Moon, Receipt, ShieldCheck, Banknote,
+  BellRing, FilePlus2, RotateCcw, CheckCircle2, MapPin, Clock, FileCheck2, Inbox, AlertTriangle, Sunrise, Megaphone, Lock, Sun, FileBarChart, Radar, Send, Moon, Receipt, ShieldCheck, Banknote, Trophy,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../config/api';
@@ -23,6 +23,7 @@ const ICONS = {
   announcement: [Megaphone, 'orange'],
   good_morning: [Sun, 'orange'],
   revaluation: [Radar, 'teal'],
+  leaderboard: [Trophy, 'orange'],
   work_reports: [FileBarChart, 'teal'],
   report_delivery: [Send, 'blue'],
   evening_summary: [Moon, 'indigo'],

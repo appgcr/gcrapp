@@ -5,8 +5,11 @@ import { uploadDocumentFile } from './docFiles';
 import { reportFileName } from './reportFileName';
 import { matchBank } from './banks';
 
-/** Does this bank (by name) use the Valocity portal? (Settings → Banks → Bank portal) */
-export const isValocityBank = (banks, bankName) => (matchBank(banks || [], bankName)?.portal === 'valocity');
+// Bank portals: Valocity, and LIC HFL's VYOM. The files list is shared; each file remembers which portal it is for.
+export const PORTALS = { valocity: 'Valocity', vyom: 'LIC VYOM' };
+/** This bank's portal key ('valocity' | 'vyom' | '') — Settings → Banks → Bank portal */
+export const portalOfBank = (banks, bankName) => (matchBank(banks || [], bankName)?.portal || '');
+export const isValocityBank = (banks, bankName) => !!PORTALS[portalOfBank(banks, bankName)];
 
 const MAX_SIDE = 2000; // px — clear for a valuation photo, small enough for portal upload limits
 const SHRINK_ABOVE = 1.2 * 1024 * 1024;
@@ -41,15 +44,16 @@ const extOf = (file) => {
  * Named like the reports: 0012_11_26_KDP_Client_Name_Valocity_1.jpg
  * → the case's Valocity list
  */
-export async function addValocityUploads(caseInfo, files, startAt = 0) {
+export async function addValocityUploads(caseInfo, files, startAt = 0, portal = 'valocity') {
+  const tag = portal === 'vyom' ? 'VYOM' : 'Valocity';
   const items = [];
   let n = startAt;
   for (const original of files) {
     const file = await shrinkPhoto(original);
     n += 1;
-    const name = reportFileName(caseInfo, extOf(file), `Valocity_${n}`);
+    const name = reportFileName(caseInfo, extOf(file), `${tag}_${n}`);
     const url = await uploadDocumentFile(new File([file], name, { type: file.type, lastModified: Date.now() }));
-    items.push({ name, url, type: file.type, size: file.size, from: 'upload' });
+    items.push({ name, url, type: file.type, size: file.size, from: 'upload', portal: portal === 'vyom' ? 'vyom' : 'valocity' });
   }
   return postValocity(caseInfo.id, items);
 }

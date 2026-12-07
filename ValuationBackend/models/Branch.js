@@ -52,6 +52,7 @@ const branchSchema = new mongoose.Schema({
     sheet: { type: Boolean, default: null },
     audio: { type: Boolean, default: null },
     valocity: { type: Boolean, default: null },
+    vyom: { type: Boolean, default: null }, // LIC HFL VYOM portal card
   },
   createdAt: { type: Date, default: Date.now },
 });

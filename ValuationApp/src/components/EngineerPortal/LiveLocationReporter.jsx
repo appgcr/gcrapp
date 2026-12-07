@@ -217,7 +217,8 @@ function OffBanner({ native }) {
   };
   return (
     <div ref={ref} role="alert" style={{
-      position: 'fixed', left: 12, right: 12, top: top != null ? top : 'calc(env(safe-area-inset-top, 0px) + 66px)', zIndex: 10020,
+      // Above the page and its header (100), below forms and sheets (case form 200 and up): it never covers their buttons
+      position: 'fixed', left: 12, right: 12, top: top != null ? top : 'calc(env(safe-area-inset-top, 0px) + 66px)', zIndex: 150,
       background: '#ff3b30', color: '#fff', borderRadius: 14, padding: '12px 14px',
       display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 8px 24px rgba(255,59,48,.35)',
       fontFamily: '-apple-system, BlinkMacSystemFont, Inter, sans-serif',

@@ -5,7 +5,9 @@ import { API_BASE_URL } from '../../config/api';
 
 /** The valuer's digital signature (admins): drawn or uploaded once, saved on the account,
  *  printed on every report they approve. */
-export default function SignatureSettings({ onSaved } = {}) {
+// valuerId (optional): a valuer's signature (Settings → Valuers, Super Admin) instead of the signed-in person's own
+export default function SignatureSettings({ onSaved, valuerId = '' } = {}) {
+  const base = valuerId ? `${API_BASE_URL}/api/valuers/${encodeURIComponent(valuerId)}/signature` : `${API_BASE_URL}/api/auth/me/signature`;
   const [saved, setSaved] = useState('');
   const [mode, setMode] = useState('draw');
   const [upload, setUpload] = useState('');
@@ -13,7 +15,8 @@ export default function SignatureSettings({ onSaved } = {}) {
   const pad = useRef(null);
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/auth/me`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : {})).then(d => setSaved(d?.user?.savedSignature || '')).catch(() => {});
+    if (valuerId) fetch(base, { cache: 'no-store' }).then(r => (r.ok ? r.json() : {})).then(d => setSaved(d?.signature || '')).catch(() => {});
+    else fetch(`${API_BASE_URL}/api/auth/me`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : {})).then(d => setSaved(d?.user?.savedSignature || '')).catch(() => {});
   }, []);
 
   const readUpload = (file) => {
@@ -55,19 +58,19 @@ export default function SignatureSettings({ onSaved } = {}) {
     }
     setBusy(true);
     try {
-      const r = await fetch(`${API_BASE_URL}/api/auth/me/signature`, {
+      const r = await fetch(base, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not save the signature.');
       setSaved(dataUrl); setUpload(''); if (pad.current) pad.current.clear();
-      toast.success('Signature saved. It is printed on every report you approve.');
+      toast.success(valuerId ? 'Signature saved. It is printed on every report where this valuer is chosen.' : 'Signature saved. It is printed on every report you approve.');
       if (onSaved) onSaved(dataUrl);
     } catch (err) { toast.error(err.message); } finally { setBusy(false); }
   };
 
   const remove = async () => {
-    await fetch(`${API_BASE_URL}/api/auth/me/signature`, { method: 'DELETE' }).catch(() => {});
+    await fetch(base, { method: 'DELETE' }).catch(() => {});
     setSaved('');
     toast.success('Signature removed.');
   };
@@ -86,7 +89,7 @@ export default function SignatureSettings({ onSaved } = {}) {
         {saved && <button type="button" onClick={remove} style={{ marginTop: 8, background: 'none', border: 0, color: '#ef4444', fontSize: 13, cursor: 'pointer', padding: 0 }}>Remove saved signature</button>}
       </div>
 
-      <div style={{ fontSize: 13, fontWeight: 600, color: '#6b7280' }}>{saved ? 'Replace it' : 'Add your signature'}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: '#6b7280' }}>{saved ? 'Replace it' : (valuerId ? 'Add his signature' : 'Add your signature')}</div>
       <div style={{ display: 'flex', gap: 10 }}>
         <button type="button" style={tab(mode === 'draw')} onClick={() => setMode('draw')}>Draw</button>
         <button type="button" style={tab(mode === 'upload')} onClick={() => setMode('upload')}>Upload image</button>
@@ -105,7 +108,7 @@ export default function SignatureSettings({ onSaved } = {}) {
       )}
       <button type="button" className="btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save signature'}</button>
       <p style={{ fontSize: 12, color: '#6b7280', margin: 0, lineHeight: 1.45 }}>
-        When you approve a case, this signature is printed on the bank report as the valuer’s signature.
+        {valuerId ? 'Printed on the bank report when this valuer is chosen for the case and the report is approved.' : 'When you approve a case, this signature is printed on the bank report as the valuer’s signature.'}
       </p>
     </div>
   );

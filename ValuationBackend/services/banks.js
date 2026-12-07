@@ -19,6 +19,7 @@ const FORMATS = [
   { key: 'sbi', label: 'State Bank of India (bank’s own format)' },
   { key: 'bom', label: 'Bank of Maharashtra (bank’s own format)' },
   { key: 'shriram', label: 'Shriram Finance (lender’s own format)' },
+  { key: 'lichfl', label: 'LIC Housing Finance (lender’s own format)' },
 ];
 
 // Property types → policy slot
@@ -62,6 +63,8 @@ const SEED = [
   { name: 'Indian Bank', format: 'indian', policies: { openSite: p(90, 80) } },
   { name: 'Shriram Finance Ltd', shortName: 'Shriram', aliases: ['Shriram Finance', 'Shriram Finances Ltd', 'Shriram Finance Limited'],
     format: 'shriram', policies: { openSite: p(90, 80) } },
+  { name: 'LIC Housing Finance Ltd', shortName: 'LIC HFL', aliases: ['LIC HFL', 'LICHFL', 'LIC Housing Finance', 'LIC Housing Finance Limited', 'LIC Home Loans'],
+    format: 'lichfl', portal: 'vyom', policies: { openSite: p(95, 85), house: p(95, 85), apartment: p(95, 85) } },
 ];
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');

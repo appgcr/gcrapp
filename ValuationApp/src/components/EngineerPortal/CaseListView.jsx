@@ -206,15 +206,15 @@ function bankFromText(banks, text) {
 function SelfCaseSheet({ currentUser, onClose, onCreated }) {
   // Office sheet route: only when the Super Admin has switched it on for this engineer's branch
   // Which New Case cards the Super Admin has switched on for this engineer's branch (Settings → Case fill options)
-  const [modes, setModes] = useState({ docs: true, sheet: false, audio: false, valocity: false });
+  const [modes, setModes] = useState({ docs: true, sheet: false, audio: false, valocity: false, vyom: false });
   const sheetAllowed = !!(modes.sheet || modes.audio);
   const [mode, setMode] = useState('docs'); // 'docs' | 'sheet' | 'audio' (the sheet route, filled by voice) | 'valocity'
   useEffect(() => {
     fetch(`${API_BASE_URL}/api/branches`).then((r) => (r.ok ? r.json() : [])).then((list) => {
       const mine = Array.isArray(list) ? list.find((b) => b.id === currentUser?.branchId) : null;
-      const m = (mine && mine.modes) || { docs: true, sheet: !!(mine && mine.sheetBypass), audio: !!(mine && mine.sheetBypass), valocity: false };
+      const m = (mine && mine.modes) || { docs: true, sheet: !!(mine && mine.sheetBypass), audio: !!(mine && mine.sheetBypass), valocity: false, vyom: false };
       setModes(m);
-      setMode((cur) => (m[cur] ? cur : ['docs', 'sheet', 'audio', 'valocity'].find((k) => m[k]) || 'docs'));
+      setMode((cur) => (m[cur] ? cur : ['docs', 'sheet', 'audio', 'valocity', 'vyom'].find((k) => m[k]) || 'docs'));
     }).catch(() => {});
   }, [currentUser?.branchId]);
   const banks = useBanks();
@@ -235,7 +235,9 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
   const camInput = React.useRef(null); // the phone camera (photo of the sheet / document)
   const docCount = Object.values(docs).reduce((n, a) => n + a.length, 0);
   const [busy, setBusy] = useState(false);
-  const valocity = mode === 'valocity'; // Valocity card: only the files that go to the Valocity portal
+  // Bank-portal cards (Valocity, LIC HFL VYOM): only the files that go to that portal
+  const portalName = { valocity: 'Valocity', vyom: 'LIC VYOM' }[mode] || '';
+  const valocity = !!portalName;
   const typed = React.useRef(new Set()); // fields the engineer typed: never overwritten
   const set = (k) => (e) => { typed.current.add(k); setFilled((x) => x.filter((y) => y !== k)); setF((x) => ({ ...x, [k]: k === 'clientPhone' ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value })); };
   fRef.current = f;
@@ -380,7 +382,7 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
       if (learnItems.length) fetch(`${API_BASE_URL}/api/assist/voice-learn`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ items: learnItems }) }).catch(() => {});
       // Valocity files: only these go to the Valocity portal (Gouru Autofill extension) — kept apart from the 5 documents
       if (valocity && (docs.valocity || []).length) {
-        try { await addValocityUploads(d, docs.valocity); } catch (vErr) { toast.error(`Case created, but the Valocity files did not upload: ${vErr.message} Add them again in the case.`); }
+        try { await addValocityUploads(d, docs.valocity, 0, mode); } catch (vErr) { toast.error(`Case created, but the ${portalName} files did not upload: ${vErr.message} Add them again in the case.`); }
       }
       const { officeSheet, valocity: _v, ...rest } = docs; // eslint-disable-line no-unused-vars
       if (valocity) { onCreated(d, {}, null); return; } // Valocity case: only its Valocity files
@@ -410,18 +412,19 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
             <div className="fs-section">How will you fill this case?</div>
             <div className="ems-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 4px' }}>
               {[['docs', 'Upload documents', '5 documents, check, site details'], ['sheet', 'Office sheet', 'Upload the filled sheet, photos + selfie'],
-                ['audio', 'Audio', 'Upload a recording or speak the details'], ['valocity', 'Valocity', 'Photos & documents for the Valocity portal only']]
+                ['audio', 'Audio', 'Upload a recording or speak the details'], ['valocity', 'Valocity', 'Photos & documents for the Valocity portal only'],
+                ['vyom', 'LIC VYOM', 'Photos & documents for the LIC HFL VYOM portal only']]
                 .filter(([k]) => modes[k]).map(([k, t, sub]) => (
                 <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={mode === k}
                   style={{ textAlign: 'left', border: `1.5px solid ${mode === k ? '#2563eb' : '#cbd5e1'}`, background: mode === k ? '#eff6ff' : 'var(--bg-card, #fff)', borderRadius: 12, padding: '10px 12px', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', gap: 2, boxShadow: mode === k ? '0 0 0 3px rgba(37,99,235,.12)' : 'none' }}>
-                  <b style={{ fontSize: 14.5, color: mode === k ? '#1d4ed8' : 'var(--text-primary, #0f172a)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>{k === 'audio' && <Mic size={15} />}{k === 'valocity' && <Globe size={15} />}{t}</b>
+                  <b style={{ fontSize: 14.5, color: mode === k ? '#1d4ed8' : 'var(--text-primary, #0f172a)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>{k === 'audio' && <Mic size={15} />}{(k === 'valocity' || k === 'vyom') && <Globe size={15} />}{t}</b>
                   <small style={{ fontSize: 12, color: '#64748b', lineHeight: 1.3 }}>{sub}</small>
                 </button>
               ))}
             </div>
           </>
         )}
-        <div className="fs-section">{mode === 'audio' ? 'Voice' : mode === 'sheet' ? 'Office sheet' : mode === 'valocity' ? 'Valocity files' : 'Documents'} <small style={{ textTransform: 'none' }}>· start here</small></div>
+        <div className="fs-section">{mode === 'audio' ? 'Voice' : mode === 'sheet' ? 'Office sheet' : valocity ? `${portalName} files` : 'Documents'} <small style={{ textTransform: 'none' }}>· start here</small></div>
         {mode === 'audio' && (
           <div style={{ margin: '0 0 4px' }}>
             <VoiceSheetFill allowUpload big apply={applyVoice} storeKey={`voice:${currentUser?.id || 'me'}:newcase`} onVoiceNote={(doc) => { voiceNotes.current = [...voiceNotes.current, doc]; }}
@@ -434,7 +437,7 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
             onChange={(e) => { const list = Array.from(e.target.files || []); if (pickFor && list.length) addFiles(pickFor, list); e.target.value = ''; }} />
           <input ref={camInput} type="file" hidden accept="image/*" capture="environment"
             onChange={(e) => { const list = Array.from(e.target.files || []); if (pickFor && list.length) addFiles(pickFor, list); e.target.value = ''; }} />
-          {(mode === 'valocity' ? [['valocity', 'Valocity files']] : SHEET_DOCS.filter(([id]) => (mode === 'sheet' ? id === 'officeSheet' : id !== 'officeSheet'))).map(([id, label]) => (
+          {(valocity ? [['valocity', `${portalName} files`]] : SHEET_DOCS.filter(([id]) => (mode === 'sheet' ? id === 'officeSheet' : id !== 'officeSheet'))).map(([id, label]) => (
             <div key={id} className="fs-row" style={{ cursor: 'pointer' }} onClick={() => { setPickFor(id); fileInput.current?.click(); }} role="button" tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter') { setPickFor(id); fileInput.current?.click(); } }}>
               <span style={{ display: 'flex', flexDirection: 'column', whiteSpace: 'nowrap', flexShrink: 0, lineHeight: 1.25 }}>{label}{READ_FROM.includes(id) && <small style={{ color: '#8e8e93', fontSize: 12 }}>fills the details</small>}{id === 'valocity' && <small style={{ color: '#8e8e93', fontSize: 12 }}>sent to Valocity</small>}</span>
@@ -463,7 +466,7 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
           ))}
         </div>
         {/* Valocity: the customer details can also be spoken or read from a voice recording */}
-        {mode === 'valocity' && valocityVoice && (
+        {valocity && valocityVoice && (
           <div style={{ margin: '8px 0 4px' }}>
             <VoiceSheetFill allowUpload apply={applyVoice} storeKey={`voice:${currentUser?.id || 'me'}:newcase-valocity`}
               missing={[...(!f.clientName.trim() ? ['Name'] : []), ...(!f.address.trim() ? ['Address'] : []), ...(!f.bankName ? ['Bank'] : [])]}
@@ -472,8 +475,8 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
         )}
         {mode !== 'audio' && prog && <div style={{ padding: '0 4px' }}><ReadingProgress pct={prog.pct} stage={prog.stage} done={prog.done} note={readNote} /></div>}
         {mode !== 'audio' && !prog && <p className="fs-foot" style={{ marginBottom: 4 }}>
-          {readNote || (mode === 'valocity'
-            ? 'Add the photos and documents for the Valocity portal. Only these go to Valocity, nothing else from the case. Type the customer details below, or tap the mic to speak them or upload a recording.'
+          {readNote || (valocity
+            ? `Add the photos and documents for the ${portalName} portal. Only these go to ${portalName}, nothing else from the case. Type the customer details below, or tap the mic to speak them or upload a recording.`
             : mode === 'sheet'
               ? 'Add the filled office sheet (Word, PDF or photos). Gouru AI fills the customer, bank and address below.'
               : 'Add the sale deed or tax receipt and Gouru AI fills the customer and address below. You can also type them.')}
@@ -522,8 +525,8 @@ function SelfCaseSheet({ currentUser, onClose, onCreated }) {
           {row('address', 'Address', <input value={f.address} onChange={set('address')} placeholder="Required" autoComplete="off" />)}
           <label className="fs-row"><span>Note</span><input value={f.note} onChange={set('note')} placeholder="Optional" autoComplete="off" /></label>
         </div>
-        <p className="fs-foot">{mode === 'valocity'
-          ? 'After Create, the Valocity files are saved on the case. On Valocity, the Gouru Autofill extension attaches only these.'
+        <p className="fs-foot">{valocity
+          ? `After Create, the ${portalName} files are saved on the case. On ${portalName}, the Gouru Autofill extension attaches only these.`
           : mode === 'audio'
           ? 'After Create, the case opens with everything Gouru AI heard already filled in. Check it, then add the site photos and selfie.'
           : mode === 'sheet'

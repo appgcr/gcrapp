@@ -194,7 +194,7 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
         <style>{`
           .wr-bg { position: fixed; inset: 0; z-index: 10040; background: rgba(15,23,42,.45); display: flex; align-items: flex-end; justify-content: center; }
           @media (min-width: 768px) { .wr-bg { align-items: center; } }
-          .wr-sheet { width: 100%; max-width: 720px; max-height: 94vh; overflow-y: auto; background: #f2f2f7; border-radius: 18px 18px 0 0; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); }
+          .wr-sheet { width: 100%; max-width: 720px; max-height: min(94vh, calc(100dvh - env(safe-area-inset-top, 0px) - 12px)); overflow-y: auto; background: #f2f2f7; border-radius: 18px 18px 0 0; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); }
           @media (min-width: 768px) { .wr-sheet { border-radius: 18px; } }
           .wr-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 10px; }
           .wr-top b { font-size: 17px; }
@@ -249,7 +249,7 @@ export default function WorkReport({ initialPeriod = 'day', initialDate = '', on
           .wr-empty { text-align: center; color: #64748b; padding: 30px 10px; }
           .wr-foot { font-size: 12px; color: #94a3b8; margin: 10px 4px 0; }
           @media (max-width: 600px) {
-            .wr-sheet { max-height: 92dvh; padding-left: 12px; padding-right: 12px; }
+            .wr-sheet { max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 12px)); padding-left: 12px; padding-right: 12px; }
             .wr-title { font-size: 18px; }
             .wr-table { background: transparent; overflow: visible; display: flex; flex-direction: column; gap: 8px; }
             .wr-th { display: none; }

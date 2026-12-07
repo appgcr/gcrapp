@@ -3,6 +3,7 @@ import { CheckSquare, Eye, UploadCloud, PenTool, Coins, TrendingDown, Building }
 import toast from 'react-hot-toast';
 import { getPageDisplayInfo } from './caseModalHelpers';
 import { calculateValuation } from '../../../utils/valuationCalculator';
+import ValuerPicker from '../../Shared/ValuerPicker';
 
 export default function Step6FinalReviewSignature({
   clientName,
@@ -34,7 +35,10 @@ export default function Step6FinalReviewSignature({
   onGoToDocs,
   preChecks = null,
   onFixCheck,
-  onSignatureSaved
+  onSignatureSaved,
+  valuerId = '',
+  onValuerChange,
+  bankFormat = ''
 }) {
   const totalDocPages = Object.values(uploadedDocs).flat().reduce((sum, p) => sum + (p.pageCount || 1), 0);
 
@@ -287,6 +291,9 @@ export default function Step6FinalReviewSignature({
       </div>
 
       )}
+
+      {/* Whose letterhead, name and signature go on the bank report */}
+      {onValuerChange && <ValuerPicker value={valuerId} onChange={onValuerChange} bankFormat={bankFormat} propertyType={propertyDetails.propertyType} />}
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', marginBottom: '24px', padding: '16px', backgroundColor: 'rgba(234, 179, 8, 0.05)', borderRadius: '12px', border: '1px solid #fef08a' }}>
         <input 

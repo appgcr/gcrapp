@@ -215,6 +215,7 @@ router.post('/:id/valocity-files', authenticateToken, async (req, res) => {
         name: String(f.name || 'file').slice(0, 160), url,
         type: String(f.type || '').slice(0, 100), size: Number(f.size) || 0,
         from: f.from === 'case' ? 'case' : 'upload',
+        portal: f.portal === 'vyom' ? 'vyom' : 'valocity', // which bank portal it is for
         addedAt: new Date(), addedBy: req.user.name || req.user.username || req.user.id,
       });
     }
@@ -458,11 +459,18 @@ router.put('/:id', authenticateToken, async (req, res) => {
     // goes on it at approval. Nobody else can put a signature on a case.
     delete updateData.signatureDataUrl;
     if (updateData.status === 'Approved' && existingCase.status !== 'Approved') {
-      const approver = await User.findOne({ id: req.user.id }).select('savedSignature').lean();
-      if (!approver || !approver.savedSignature) {
+      // The valuer chosen on the case signs it when the Super Admin saved his signature (Settings → Valuers)
+      const chosenValuer = String((updateData.propertyDetails && updateData.propertyDetails.valuerId)
+        || (existingCase.propertyDetails && existingCase.propertyDetails.valuerId) || '');
+      const valuerSig = chosenValuer ? await require('../services/valuers').savedSignature(chosenValuer) : '';
+      const approver = valuerSig ? null : await User.findOne({ id: req.user.id }).select('savedSignature').lean();
+      if (valuerSig) {
+        updateData.signatureDataUrl = valuerSig;
+      } else if (!approver || !approver.savedSignature) {
         return res.status(422).json({ code: 'NO_SIGNATURE', error: 'Save your signature in Settings → Digital Signature before approving. It is printed on the report as the valuer’s signature.' });
+      } else {
+        updateData.signatureDataUrl = approver.savedSignature;
       }
-      updateData.signatureDataUrl = approver.savedSignature;
     }
     // A decision needs a submitted report: the engineer must have sent it for review first
     // (Rejecting = closing the case, e.g. the bank cancelled it — allowed at any time)
@@ -1487,6 +1495,26 @@ router.post('/:id/pre-check', authenticateToken, async (req, res) => {
     const draft = { ...req.body, propertyDetails: { ...(c.propertyDetails || {}), ...((req.body || {}).propertyDetails || {}) } };
     const out = await runPreCheck(draft, { user: req.user, caseDoc: c });
     res.json(out);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/cases/:id/valuer { valuerId } — whose letterhead, name and signature go on the report.
+// The case's engineer or an admin, before approval. Changes only this one field.
+router.put('/:id/valuer', authenticateToken, async (req, res) => {
+  try {
+    const c = await loadVisibleCase(req, res);
+    if (!c) return;
+    const { IDS } = require('../services/valuers');
+    const valuerId = String((req.body && req.body.valuerId) || '');
+    if (!IDS.includes(valuerId)) return res.status(400).json({ error: 'Choose G. Neelakanta Reddy or G. Chanikya Reddy.' });
+    if (c.status === 'Approved') return res.status(409).json({ error: 'This report is already approved — its valuer can no longer change.' });
+    const role = req.user && req.user.role;
+    if (!['ENGINEER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) return res.status(403).json({ error: 'Not available for this login.' });
+    if (role === 'ENGINEER' && c.assignedEngineerId !== req.user.id) return res.status(403).json({ error: 'Only the case’s engineer or an admin can choose the valuer.' });
+    await ValuationCase.updateOne({ id: c.id }, { $set: { 'propertyDetails.valuerId': valuerId } });
+    res.json({ success: true, valuerId });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

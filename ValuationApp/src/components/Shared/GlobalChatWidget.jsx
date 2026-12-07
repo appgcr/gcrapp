@@ -57,6 +57,17 @@ export default function GlobalChatWidget({ currentUser, unreadChats = 0 }) {
   const screen = useScreenActions(); // actions of the screen on view → the top row
   const [showMini, setShowMini] = useState(false);
   const [idle, setIdle] = useState(false);
+  // A full-screen form or sheet is open (case form, report, notifications…): it locks the page's scrolling.
+  // The button then steps aside so it never sits on that screen's own buttons (Upload, Next, Send…).
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    const check = () => setCovered(document.documentElement.style.overflow === 'hidden' || document.body.style.overflow === 'hidden');
+    const mo = new MutationObserver(check);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+    check();
+    return () => mo.disconnect();
+  }, []);
   const [isFullscreen, setIsFullscreen] = useState(() => Boolean(document.fullscreenElement));
   const [controls, setControls] = useState({
     browserAlerts: localStorage.getItem('admin_push_notifications') !== 'false',
@@ -402,7 +413,7 @@ export default function GlobalChatWidget({ currentUser, unreadChats = 0 }) {
         </div>
       )}
 
-      {!menu && (
+      {!menu && !covered && (
         <div
           role="button"
           aria-label={`Assistive Touch${unreadChats ? `, ${unreadChats} unread messages` : ''}. Tap for menu, double-tap for top, hold for messages`}

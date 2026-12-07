@@ -73,7 +73,7 @@ router.post('/', authenticateToken, requireRole('SUPER_ADMIN'), async (req, res)
   }
 });
 
-// PUT /api/branches/:id/fill-modes { docs, sheet, audio, valocity } — which New Case cards this branch's engineers
+// PUT /api/branches/:id/fill-modes { docs, sheet, audio, valocity, vyom } — which New Case cards this branch's engineers
 // see. Super Admin only. At least one must stay on.
 router.put('/:id/fill-modes', authenticateToken, requireRole('SUPER_ADMIN'), async (req, res) => {
   try {

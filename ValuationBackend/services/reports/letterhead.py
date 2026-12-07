@@ -124,10 +124,109 @@ def apply_valuer(doc, v):
     return n
 
 
+# ------------------------------------------------------------------ the valuer chosen on the case
+# The bank formats come from two valuers' samples. The engineer picks the valuer at Submit; when the bank's
+# format is the other valuer's, his letterhead block (copied from a format of his own) and his name go in.
+VALUERS = {
+    'neelakanta': {'full': 'Gouru Neelakanta Reddy', 'short': 'G. Neelakanta Reddy',
+                   'father_full': 'Gouru Nagi Reddy', 'father_short': 'G. Nagi Reddy',
+                   'name_rx': r'G(?:ouru)?\s*\.?\s*Neelakanta\s*Reddy', 'father_rx': r'G(?:ouru)?\s*\.?\s*Nagi\s*Reddy',
+                   'source': 'sbi_apartment.docx'},
+    'chanikya': {'full': 'Gouru Chanikya Reddy', 'short': 'G. Chanikya Reddy',
+                 'father_full': 'Gouru Neelakanta Reddy', 'father_short': 'G. Neelakanta Reddy',
+                 'name_rx': r'G(?:ouru)?\s*\.?\s*Chanikya\s*Reddy', 'father_rx': r'G(?:ouru)?\s*\.?\s*Neelakanta\s*Reddy',
+                 'source': 'bom_apartment.docx'},
+}
+FILE_NO = re.compile(r'\s*\.?\s*File\s*No\s*:?\s*\{\{fileNo\}\}', re.I)
+
+
+def native_valuer(doc):
+    """Whose sample this bank format is: the name in its letterhead (else in the first part of the text)."""
+    blocks = find_blocks(doc)
+    txt = ' '.join(_text(e) for e in blocks[0][0]) if blocks else _text(doc.element.body)[:4000]
+    return 'chanikya' if re.search(r'Chanikya', txt, re.I) else 'neelakanta'
+
+
+def _styled(old, full, short):
+    new = full if re.search(r'gouru', old, re.I) else short
+    return new.upper() if old.isupper() else new
+
+
+def swap_valuer(doc, to_id):
+    """Put the chosen valuer's letterhead and name into a bank format made from the other valuer's sample."""
+    import copy, os
+    import docx as _docx
+    from docx.text.paragraph import Paragraph
+    from docx_tools import all_paragraphs, para_text, replace_span
+    if to_id not in VALUERS:
+        return 0
+    frm = native_valuer(doc)
+    if frm == to_id:
+        return 0
+    F, T = VALUERS[frm], VALUERS[to_id]
+    src = _docx.Document(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates', T['source']))
+    src_blocks = find_blocks(src)
+    n = 0
+    if src_blocks:
+        s_els, s_last = src_blocks[0]
+        for els, last in find_blocks(doc):
+            first = els[0]
+            for e in s_els:
+                first.addprevious(copy.deepcopy(e))
+            if s_last is not None:
+                # His membership line under his letterhead; the File No stays where this format prints it
+                new_last = copy.deepcopy(s_last)
+                first.addprevious(new_last)
+                p = Paragraph(new_last, doc._body)
+                m = FILE_NO.search(para_text(p))
+                if m:
+                    replace_span(p, m.group(0), '')
+            for e in els:
+                e.getparent().remove(e)
+            if last is not None:
+                # The old valuer's membership line: only its File No stays (right, under the new letterhead)
+                p = Paragraph(last, doc._body)
+                m = IIV.search(para_text(p))
+                if m:
+                    replace_span(p, m.group(0), '')
+                if not para_text(p).strip():
+                    last.getparent().remove(last)
+                else:
+                    p.alignment = 2
+                    for r in p.runs:
+                        if r.text and not r.text.strip():
+                            r.text = ''
+                    if p.runs:
+                        p.runs[0].text = p.runs[0].text.lstrip()
+            n += 1
+    # The valuer's name in the text ("I, GOURU NEELAKANTA REDDY son of …", "Name of the Valuer", signature lines).
+    # His father's name is set aside first: Chanikya Reddy's father IS Neelakanta Reddy.
+    father_rx = re.compile(r'((?:son|daughter|wife)\s+of\s+(?:Sri\.?\s*)?)(' + F['father_rx'] + r')', re.I)
+    name_rx = re.compile(F['name_rx'], re.I)
+    for p in all_paragraphs(doc):
+        held = []
+        for m in list(father_rx.finditer(para_text(p))):
+            key = f'\ue000{len(held)}\ue001'  # placeholder (a private-use character: allowed in Word files)
+            held.append((key, _styled(m.group(2), T['father_full'], T['father_short'])))
+            replace_span(p, m.group(2), key)
+        for _ in range(20):
+            m = name_rx.search(para_text(p))
+            if not m:
+                break
+            replace_span(p, m.group(0), _styled(m.group(0), T['full'], T['short']))
+            n += 1
+        for key, new in held:
+            replace_span(p, key, new)
+            n += 1
+    return n
+
+
 def apply_branch(doc, branch):
-    """branch = {'letterhead': picture path or '', 'valuer': {...}} from the report job."""
+    """branch = {'letterhead': picture path or '', 'valuer': {...}, 'valuerId': 'neelakanta' | 'chanikya'} from the report job."""
     if not branch:
         return
+    if branch.get('valuerId'):     # the valuer chosen on the case (his own letterhead and name)
+        swap_valuer(doc, branch['valuerId'])
     if branch.get('letterhead'):   # first: the blocks are found by the Kadapa valuer's name
         apply_letterhead(doc, branch['letterhead'])
     apply_valuer(doc, branch.get('valuer') or {})

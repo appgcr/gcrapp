@@ -22,6 +22,7 @@ BANK_MODULES = {
     'sbi': 'sbi',        # State Bank of India
     'bom': 'bom',        # Bank of Maharashtra
     'shriram': 'shriram',  # Shriram Finance Ltd (NBFC)
+    'lichfl': 'lichfl',    # LIC Housing Finance Ltd (PVR-1 … PVR-5)
 }
 NAME_HINTS = [(re.compile(r'grameena|\bapgb\b', re.I), 'apgb'), (re.compile(r'baroda|\bbob\b', re.I), 'bob'),
               (re.compile(r'^bank of india|\bboi\b', re.I), 'boi'),
@@ -34,7 +35,8 @@ NAME_HINTS = [(re.compile(r'grameena|\bapgb\b', re.I), 'apgb'), (re.compile(r'ba
               (re.compile(r'^indian bank', re.I), 'indian'),
               (re.compile(r'state bank of india|\bsbi\b', re.I), 'sbi'),
               (re.compile(r'maharas?h?tra|\bbom\b', re.I), 'bom'),
-              (re.compile(r'shriram|sriram financ', re.I), 'shriram')]
+              (re.compile(r'shriram|sriram financ', re.I), 'shriram'),
+              (re.compile(r'lic\s*(hfl|housing)|\blichfl\b', re.I), 'lichfl')]
 
 
 def bank_key(case):

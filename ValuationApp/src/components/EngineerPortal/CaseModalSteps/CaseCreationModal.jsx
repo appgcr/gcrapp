@@ -38,7 +38,7 @@ import AiReviewCall from './AiReviewCall';
 import Step4SiteImages from './Step4SiteImages';
 import ValocityFilesCard from '../../Shared/ValocityFilesCard';
 import { WaitCard } from '../../Shared/ReadingProgress';
-import { isValocityBank } from '../../../utils/valocityFiles';
+import { isValocityBank, portalOfBank } from '../../../utils/valocityFiles';
 import Step5ExtractedDataReview from './Step5ExtractedDataReview';
 import Step6FinalReviewSignature from './Step6FinalReviewSignature';
 import { getPageDisplayInfo, formatFileSize, isBuiltProperty, REQUIRED_DOCS } from './caseModalHelpers';
@@ -1997,7 +1997,9 @@ export default function CaseCreationModal({
       }}>
         <div style={{
           backgroundColor: 'var(--bg-app)', borderTopLeftRadius: '20px', borderTopRightRadius: '20px',
-          padding: 'clamp(14px, 3.5vw, 24px)', animation: 'slideUp 0.3s ease-out', minHeight: '350px', maxHeight: '92vh', display: 'flex', flexDirection: 'column'
+          // Phones: the bottom buttons clear the home bar, and the sheet stops below the status bar / Dynamic Island
+          padding: 'clamp(14px, 3.5vw, 24px)', paddingBottom: 'calc(clamp(14px, 3.5vw, 24px) + env(safe-area-inset-bottom, 0px))',
+          animation: 'slideUp 0.3s ease-out', minHeight: '350px', maxHeight: 'min(92vh, calc(100dvh - env(safe-area-inset-top, 0px) - 12px))', display: 'flex', flexDirection: 'column'
         }}>
           
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexShrink: 0, gap: '8px' }}>
@@ -2245,6 +2247,7 @@ export default function CaseCreationModal({
             {/* Valocity banks: the files that go to the Valocity portal (Gouru Autofill extension) — only these */}
             {modalStep === 4 && editingCaseId && isValocityBank(bankRecords, bankName) && (
               <ValocityFilesCard
+                portal={portalOfBank(bankRecords, bankName)}
                 caseInfo={{ id: editingCaseId, clientName, fileNumber: caseStampRef.current && /\//.test(caseStampRef.current) ? caseStampRef.current : '' }}
                 documents={uploadedDocs}
                 photos={siteImages}
@@ -2302,6 +2305,9 @@ export default function CaseCreationModal({
                 onSignatureSaved={setSavedSignature}
                 onReviewReport={editingCaseId ? openReportReview : undefined}
                 bankValues={bankValues}
+                valuerId={propertyDetails.valuerId || ''}
+                onValuerChange={(id) => setPropertyDetails((prev) => (prev.valuerId === id ? prev : { ...prev, valuerId: id }))}
+                bankFormat={(bankRecords.find((b) => b.name === bankName) || {}).format || ''}
               />
             )}
 

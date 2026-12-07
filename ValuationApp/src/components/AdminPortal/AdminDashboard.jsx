@@ -6,8 +6,9 @@ import AdminInsights from './AdminInsights';
 import DashboardSummary from './DashboardSummary';
 import IntakeBreakdown from './IntakeBreakdown';
 import { Row, BackBar, IosSettingsStyles } from '../Shared/IosSettings';
-import { Layers, BarChart3, FileText, Users, Landmark, FolderOpen, ChevronRight , Radar } from 'lucide-react';
+import { Layers, BarChart3, FileText, Users, Landmark, FolderOpen, ChevronRight , Radar , Trophy } from 'lucide-react';
 import { RevaluationSheet, useRevaluationCount } from '../Shared/RevaluationRadar';
+import { LeaderboardSheet, useLeaderboardTop } from '../Shared/Leaderboard';
 
 const timeAgo = (iso) => {
   const t = new Date(iso).getTime();
@@ -515,6 +516,7 @@ export default function AdminDashboard({ onNavigate, showLibrary = false }) {
         </button>
       )}
 
+      {onNavigate && <LeaderboardShortcut />}
       {onNavigate && <RevaluationShortcut />}
 
       {/* Only what needs action — or a single "All caught up" row */}
@@ -542,9 +544,9 @@ function DashStyles() {
     <style>{`
       .ios-dash { max-width: 760px; gap: 16px; padding-bottom: 8px; }
       .ios-dash .ios-section { padding-top: 6px; }
+      .ios-dash > .fsc { margin-bottom: 0; }
       /* Detail pages: the large page title already names the card */
       .ios-dash.ios-subpage .ai-head h3, .ios-dash.ios-subpage .gcr-section-title { display: none; }
-      .ios-dash > .fsc { margin-bottom: 0; }
       .ios-dash.ios-subpage .gcr-section-sub { margin: 0; }
       .ios-dash.ios-subpage .admin-card { margin: 0 !important; }
       .ios-dash.ios-subpage .ios-large-title { margin-bottom: 4px; }
@@ -566,6 +568,23 @@ function RevaluationShortcut() {
         <ChevronRight size={18} className="fsc-ch" />
       </button>
       {open && <RevaluationSheet onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+// Leaderboard shortcut: this month's leader, opens the full board
+function LeaderboardShortcut() {
+  const top = useLeaderboardTop();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <button type="button" className="fsc" onClick={() => setOpen(true)}>
+        <ShortcutStyle />
+        <span className="fsc-ic" style={{ background: '#f59e0b' }}><Trophy size={18} /></span>
+        <span className="fsc-t"><b>Leaderboard</b><small style={{ color: '#64748b' }}>{top && top.leader ? `🥇 ${top.leader.name} · ${top.leader.points} points this month` : 'Engineers ranked by points this month'}</small></span>
+        <ChevronRight size={18} className="fsc-ch" />
+      </button>
+      {open && <LeaderboardSheet onClose={() => setOpen(false)} />}
     </>
   );
 }

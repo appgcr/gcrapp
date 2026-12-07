@@ -383,6 +383,10 @@ def _branch_for_job(case_data, output_path):
     valuer = case_data.get("branchValuer") or {}
     if (valuer.get("name") or "").strip():
         out["valuer"] = valuer
+    # The valuer the engineer chose at Submit (his own letterhead and name on any bank's format)
+    chosen = str(((case_data.get("propertyDetails") or {}).get("valuerId")) or case_data.get("valuerId") or "").strip().lower()
+    if chosen in ("neelakanta", "chanikya"):
+        out["valuerId"] = chosen
     return out
 
 

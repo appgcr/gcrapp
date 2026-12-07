@@ -92,6 +92,8 @@ const valuationCaseSchema = new mongoose.Schema({
     // Everything read from the office data sheet (applicant / owner, engineers, extents, road affected,
     // tax amount & name, rates, comments, extras …) — the main values are also copied to the fields above
     sheet: { type: mongoose.Schema.Types.Mixed, default: null },
+    // The valuer chosen at Submit: 'neelakanta' | 'chanikya' (his letterhead, name and signature on the report)
+    valuerId: { type: String, default: '' },
     landRate: String,
     guidelineRate: String,
     // Bank-format details typed by the engineer/admin (ward, village, rates, extras…), keyed by

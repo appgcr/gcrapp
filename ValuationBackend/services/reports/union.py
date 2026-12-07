@@ -236,7 +236,7 @@ def build_apartment(case, temps, bank=None):
            f'Ward No : {ward}, In {f["landmark"]},' + (f' Road No : {road},' if road else '') +
            (f' Near {near},' if near else '') + f' {f["village"]} Village Field At {lb} of  {dotted(district)} (Dt).')
     f.update({
-        'aptNameUpper': apt.upper(), 'builderName': rep.get('builderName') or ' ',
+        'aptNameUpper': apt.upper(), 'builderName': rep.get('builderName') or pd.get('builderName') or ' ',
         'floorsDesc': rep.get('floorsDesc') or f.get('floorsDesc') or '---',
         'udsCents': cents_txt(uds) if uds else '---', 'parentCents': cents_txt(parent) if parent else '---',
         'deed2No': rep.get('deed2No') or DROP,

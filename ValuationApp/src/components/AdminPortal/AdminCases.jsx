@@ -13,6 +13,7 @@ import { authHeaders, errorFrom } from '../Shared/authHeaders';
 import { STAGES, stageOf } from '../Shared/caseStages';
 import { isSuperAdmin, getBranchScope } from '../../utils/session';
 import { useBanks, matchBank, searchBanks, resolveTypedBank } from '../../utils/banks';
+import { nativeValuer } from '../Shared/ValuerPicker';
 import { reportFileName } from '../../utils/reportFileName';
 import { useProvideScreenActions } from '../../utils/screenActions';
 
@@ -542,10 +543,13 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
           {(tab === 'REVIEW' || tab === 'DONE') && (
             <button className="cs-btn cs-ghost" onClick={() => setViewing(c)}><FileText size={15} /> View Report</button>
           )}
-          {(tab !== 'NEW' || (c.documents?.bankDocs || []).length > 0 || matchBank(bankRecords, c.bankName)?.portal === 'valocity') && <CaseFiles c={c} />}
+          {(tab !== 'NEW' || (c.documents?.bankDocs || []).length > 0 || ['valocity', 'vyom'].includes(matchBank(bankRecords, c.bankName)?.portal)) && <CaseFiles c={c} />}
           {tab === 'DONE' && c.status === 'Approved' && <SendToBank c={c} />}
         </div>
 
+        {tab === 'REVIEW' && (
+          <ValuerLine c={c} bankFormat={(matchBank(bankRecords, c.bankName) || {}).format} onChanged={fetchData} />
+        )}
         {tab === 'REVIEW' && (
           <div className="cs-decide">
             <button className="cs-btn cs-return" onClick={() => { setReturningCase(c); setCorrectionComment(''); setReturnModalOpen(true); }} disabled={busy}>
@@ -1310,5 +1314,30 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
         />
       )}
     </div>
+  );
+}
+
+// Review: whose letterhead, name and signature go on this report (the engineer chose it at Submit; the admin can change it)
+function ValuerLine({ c, bankFormat, onChanged }) {
+  const current = (c.propertyDetails && c.propertyDetails.valuerId) || nativeValuer(bankFormat, c.propertyDetails && c.propertyDetails.propertyType);
+  const [busy, setBusy] = useState(false);
+  const change = async (valuerId) => {
+    setBusy(true);
+    try {
+      const r = await fetch(`${API_BASE_URL}/api/cases/${c.id}/valuer`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ valuerId }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Could not change the valuer.');
+      toast.success(`Valuer: ${valuerId === 'chanikya' ? 'G. Chanikya Reddy' : 'G. Neelakanta Reddy'} — his letterhead and signature go on the report.`);
+      if (onChanged) onChanged();
+    } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <label className="cs-valuer">
+      <span>Valuer</span>
+      <select value={current} disabled={busy} onChange={(e) => change(e.target.value)} aria-label="Valuer on the report">
+        <option value="neelakanta">G. Neelakanta Reddy</option>
+        <option value="chanikya">G. Chanikya Reddy</option>
+      </select>
+    </label>
   );
 }

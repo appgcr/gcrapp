@@ -19,6 +19,7 @@ const BANKS = [
   { key: 'icici', label: 'ICICI Bank', match: [/icici/i], templates: {} },
   { key: 'axis', label: 'Axis Bank', match: [/axis/i], templates: {} },
   { key: 'shriram', label: 'Shriram Finance Ltd', match: [/shriram/i], templates: {} },
+  { key: 'lichfl', label: 'LIC Housing Finance Ltd', match: [/lic\s*(hfl|housing)/i, /\blichfl\b/i], templates: {} },
 ];
 
 function bankFor(bankName) {

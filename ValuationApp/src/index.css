@@ -821,6 +821,9 @@ body.dark-theme .ios-tabbar .ios-tab.active { color: #0a84ff; }
 .cs-ghost { background: rgba(0,122,255,0.1); color: var(--gcr-accent); }
 .cs-primary { background: var(--gcr-accent); color: #fff; height: 40px; padding: 0 18px; }
 .cs-decide { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 10px; }
+.cs-valuer { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; color: #3c3c43; }
+.cs-valuer select { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 9px; border: 1px solid #cbd5e1; background: #fff; font: inherit; font-weight: 600; color: #0f172a; }
+body.dark-theme .cs-valuer { color: #ebebf5; } body.dark-theme .cs-valuer select { background: #1c1c1e; color: #fff; border-color: #3a3a3c; }
 .cs-decide .cs-btn { height: 42px; }
 .cs-return { background: rgba(175,82,222,0.12); color: #8944ab; }
 .cs-approve { background: #34c759; color: #fff; }

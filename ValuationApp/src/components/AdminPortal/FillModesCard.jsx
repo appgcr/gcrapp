@@ -10,6 +10,7 @@ const MODES = [
   ['sheet', 'Office sheet', 'Upload the filled sheet, photos + selfie', FileSpreadsheet, '#0d9488'],
   ['audio', 'Audio', 'Upload a recording or speak the details', Mic, '#7c3aed'],
   ['valocity', 'Valocity', 'Photos & documents for the Valocity portal only', Globe, '#ea580c'],
+  ['vyom', 'LIC VYOM', 'Photos & documents for the LIC HFL VYOM portal only', Globe, '#1d4ed8'],
 ];
 
 export default function FillModesCard({ branchId, initial = null, onSaved }) {
@@ -20,8 +21,8 @@ export default function FillModesCard({ branchId, initial = null, onSaved }) {
     if (initial || !branchId) return;
     fetch(`${API_BASE_URL}/api/branches`).then((r) => r.json()).then((list) => {
       const b = (Array.isArray(list) ? list : []).find((x) => x.id === branchId);
-      setModes((b && b.modes) || { docs: true, sheet: false, audio: false, valocity: false });
-    }).catch(() => setModes({ docs: true, sheet: false, audio: false, valocity: false }));
+      setModes((b && b.modes) || { docs: true, sheet: false, audio: false, valocity: false, vyom: false });
+    }).catch(() => setModes({ docs: true, sheet: false, audio: false, valocity: false, vyom: false }));
   }, [branchId, initial]);
 
   const flip = async (k) => {

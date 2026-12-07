@@ -252,6 +252,43 @@ const GREETINGS = [
   "😊 I'm ready when you are — let's make today easy.",
   '😊 Wishing you a smooth and productive day.',
 ];
+// Leaderboard: on the 1st of the month (caught up until the 3rd), last month's champions — each engineer also hears
+// their own rank and points; branch admins their branch; the Super Admin every branch and the best branch
+async function ruleLeaderboard(ctx) {
+  const { settings, ist, now, engineers, admins } = ctx;
+  const cfg = settings.leaderboard || {};
+  if (cfg.enabled === false) return 0;
+  if (Number(ist.ymd.slice(8, 10)) > 3) return 0;
+  if (!isDueToday(ist.minutes, toMinutes(cfg.time || '09:30'), 20 * 60)) return 0;
+  const [y, m] = ist.ymd.slice(0, 7).split('-').map(Number);
+  const last = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  const { leaderboard } = require('./leaderboard');
+  const all = await leaderboard(last);
+  if (!all.rows.some((r) => r.points > 0)) return 0;
+  const medal = ['🥇', '🥈', '🥉'];
+  const top3 = (rows) => rows.filter((r) => r.points > 0).slice(0, 3).map((r, i) => `${medal[i]} ${String(r.name).split(/\s+/)[0]} ${r.points}`).join(' · ');
+  let n = 0;
+  const tell = async (user, title, message) => {
+    if (await send(`leaderboard:${last}:${user.id}`, 'leaderboard', { to: user.id, type: 'leaderboard', priority: 'digest', now, title, message })) n += 1;
+  };
+  for (const e of engineers) {
+    const rows = all.rows.filter((r) => r.branchId === e.branchId);
+    const me = rows.find((r) => r.id === e.id);
+    const place = me && me.points > 0 ? `You: #${rows.indexOf(me) + 1} with ${me.points} points${me.badges.includes('zeroReturns') ? ' ⭐ zero returns' : ''}. ` : '';
+    await tell(e, `🏆 ${all.label} champions`, `${top3(rows) || 'No points yet'}. ${place}New month, fresh start — let's go! 💪`);
+  }
+  for (const a of admins) {
+    if (a.role === 'SUPER_ADMIN') {
+      const best = all.branches[0];
+      await tell(a, `🏆 ${all.label} leaderboard`, `${top3(all.rows)}.${best ? ` Best branch: ${best.name} (${best.perEngineer} points per engineer).` : ''} Open Dashboard → Leaderboard to see everyone.`);
+    } else if (a.branchId) {
+      const rows = all.rows.filter((r) => r.branchId === a.branchId);
+      if (rows.some((r) => r.points > 0)) await tell(a, `🏆 ${all.label} champions — your branch`, `${top3(rows)}. Open Dashboard → Leaderboard to see everyone.`);
+    }
+  }
+  return n;
+}
+
 // Revaluation Radar: on the 1st of the month (caught up until the 3rd if the server slept), each Super Admin,
 // branch admin and bank staff member hears how many of their properties are due for revaluation
 async function ruleRevaluation(ctx) {
@@ -697,6 +734,7 @@ async function runReminders(now = new Date()) {
     try { summary.sent.invoiceReminders = await ruleInvoiceReminders(ctx); } catch (err) { console.warn('invoice reminders:', err.message); }
     try { summary.sent.backupReminder = await ruleBackupReminder(ctx); } catch (err) { console.warn('backup reminder:', err.message); }
     try { summary.sent.revaluation = await ruleRevaluation(ctx); } catch (err) { console.warn('revaluation radar:', err.message); }
+    try { summary.sent.leaderboard = await ruleLeaderboard(ctx); } catch (err) { console.warn('leaderboard:', err.message); }
   }
   return summary;
 }
@@ -731,7 +769,7 @@ function stopReminderScheduler() {
 }
 
 module.exports = {
-  ruleRevaluation,
+  ruleRevaluation, ruleLeaderboard,
   ruleInvoiceReminders,
   startReminderScheduler, stopReminderScheduler, runReminders, getSettings,
   // exported for tests

@@ -47,6 +47,15 @@ function trimSilence(x, rate) {
   return o < x.length * 0.15 ? x : out.subarray(0, o);
 }
 
+// Formats Gouru AI reads as they are (checked: Android WebM/Opus, MP4) — sent without converting
+const COMPACT_AUDIO = /^audio\/(webm|ogg|mp4|x-m4a|aac|mpeg)/i;
+const blobToDataUrl = (b) => new Promise((resolve, reject) => {
+  const fr = new FileReader();
+  fr.onload = () => resolve(String(fr.result || '').replace(/^data:([^;,]*)/, (m, t) => `data:${t || b.type || 'audio/webm'}`));
+  fr.onerror = () => reject(new Error('The recording could not be opened. Please record again.'));
+  fr.readAsDataURL(b);
+});
+
 // All recorded pieces → one 16 kHz mono WAV (pieces from before and after a pause or a call are joined)
 async function piecesToWav(blobs) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -125,6 +134,7 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
   const [showEx, setShowEx] = useState(false); // the spoken example, opened on tap
   const [secs, setSecs] = useState(0);
   const [note, setNote] = useState('');
+  const [noteCalm, setNoteCalm] = useState(false); // true: good news ("your recording was kept"), not a problem
   const [result, setResult] = useState(null);
   const [stage, setStage] = useState(''); // what Gouru AI is doing while busy
   const sendRef = useRef(null); // always the latest send (it uses the form's latest values)
@@ -162,6 +172,7 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
         savedSecs.current = saved.secs || 0;
         setSecs(savedSecs.current);
         setNote(`Your earlier recording (${fmt(savedSecs.current)}) was kept. Resume to add more, or tap Fill now.`);
+        setNoteCalm(true);
         setState('paused');
       }).catch(() => {});
     }
@@ -194,7 +205,7 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
     if (rec.current && rec.current.state !== 'inactive') rec.current.stop();
     else if (then === 'send') send();
   };
-  const pause = (why = '') => { setNote(why); stopRecorder('pause'); };
+  const pause = (why = '') => { setNote(why); setNoteCalm(false); stopRecorder('pause'); };
   const done = () => { if (state === 'rec') stopRecorder('send'); else send(); };
   const discard = async () => {
     if (!(await askConfirm({ title: 'Delete this recording?', message: 'What you said so far is deleted. Nothing on the form changes.', confirmText: 'Delete', tone: 'danger' }))) return;
@@ -227,7 +238,9 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
       // Echo / noise cleaning on: sites are noisy
       const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       stream.current = st;
-      const mr = new MediaRecorder(st);
+      // Speech needs little: 24 kbps keeps 3 minutes near 0.5 MB (the phone's default is ~5x more)
+      let mr;
+      try { mr = new MediaRecorder(st, { audioBitsPerSecond: 24000 }); } catch { mr = new MediaRecorder(st); }
       chunks.current = [];
       mr.ondataavailable = (e) => { if (e.data && e.data.size) { chunks.current.push(e.data); persist(); } };
       mr.onstop = () => {
@@ -279,20 +292,40 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
     setState('busy');
     setStage('Preparing the audio…');
     try {
-      const audio = await piecesToWav(pieces);
-      const mb = (audio.length * 0.75) / 1048576;
+      // Spoken here: the phone's own recording (WebM / MP4 / Ogg) goes as it is — about 10x smaller than a WAV
+      // and nothing to convert on the phone. A file picked from the phone, or anything unusual, is turned into WAV.
+      const compact = !fromFile && pieces.every((b) => COMPACT_AUDIO.test(b.type || ''));
+      let audio = null; let audios = null; let secsLong; let mb;
+      if (compact) {
+        audios = await Promise.all(pieces.map(blobToDataUrl));
+        mb = audios.reduce((a, u) => a + u.length * 0.75, 0) / 1048576;
+        secsLong = savedSecs.current;
+      } else {
+        audio = await piecesToWav(pieces);
+        mb = (audio.length * 0.75) / 1048576;
+        // 16 kHz mono WAV = 32,000 bytes a second
+        secsLong = Math.round((audio.length * 0.75 - 44) / 32000);
+      }
       setStage(mb > 1 ? `Sending ${mb.toFixed(1)} MB…` : 'Sending…');
       const listenT = setTimeout(() => setStage('Gouru AI is listening…'), Math.min(9000, 1500 + mb * 1500));
-      // 16 kHz mono WAV = 32,000 bytes a second
-      const secsLong = Math.round((audio.length * 0.75 - 44) / 32000);
       if (secsLong > MAX_SEC + 5) {
+        clearTimeout(listenT);
         segments.current = []; setState('idle');
         toast.error(`${fromFile ? 'That recording' : 'The recording'} is ${fmt(secsLong)} long. Up to ${fmt(MAX_SEC)} can be read at once — please send a shorter one.`, { duration: 7000 });
         return;
       }
+      const post = (payload) => fetch(`${API_BASE_URL}/api/assist/voice-sheet`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(payload) });
       let r;
-      try { r = await fetch(`${API_BASE_URL}/api/assist/voice-sheet`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ audio }) }); }
-      finally { clearTimeout(listenT); }
+      try {
+        r = await post(audios ? { audios } : { audio });
+        // The phone's own format not read (rare): once more as WAV, the way that always works
+        if (audios && [400, 500, 503].includes(r.status)) {
+          setStage('Trying again…');
+          audio = await piecesToWav(pieces);
+          audios = null;
+          r = await post({ audio });
+        }
+      } finally { clearTimeout(listenT); }
       setStage('Filling the details…');
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Could not read the recording.');
@@ -324,7 +357,30 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
       const doubts = [...checks.map((c) => c.text), ...unsure.filter((k) => !checkFields.has(k)).map((k) => `${labelOf(k)}: "${(filled.find((x) => x.key === k) || {}).value || ''}" — Gouru AI was not fully sure it heard this right.`)];
       setResult({ transcript: d.transcript, filled, skipped, doubts, fixes: Array.isArray(d.corrections) ? d.corrections : [] });
       // Keep the recording with the case (in the background — the form is already filled)
-      if (onVoiceNote) {
+      if (onVoiceNote && audios) {
+        // Spoken and sent as recorded: each piece (before / after a pause or call) is kept as it is
+        const transcript = String(d.transcript || '');
+        const filledCount = filled.length;
+        (async () => {
+          const stamp = new Date();
+          const label = `Voice note ${stamp.toLocaleDateString('en-IN')} ${stamp.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
+          for (let i = 0; i < pieces.length; i += 1) {
+            try {
+              const ext = (/mp4|m4a|aac/i.test(pieces[i].type) ? 'm4a' : /ogg/i.test(pieces[i].type) ? 'ogg' : 'webm');
+              const name = `${label}${pieces.length > 1 ? ` (part ${i + 1} of ${pieces.length})` : ''}.${ext}`;
+              const file = new File([pieces[i]], name, { type: pieces[i].type || 'audio/webm' });
+              const url = await uploadDocumentFile(file);
+              const size = file.size || 0;
+              onVoiceNote({
+                id: `voice_${stamp.getTime()}_${i}`, name, url, isAudio: true, size,
+                sizeFormatted: size < 1048576 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1048576).toFixed(1)} MB`,
+                extension: ext.toUpperCase(), uploadedAt: stamp.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }),
+                at: stamp.toISOString(), seconds: pieces.length > 1 ? null : secsLong, transcript: i === 0 ? transcript : '', filled: i === 0 ? filledCount : 0, source: 'spoken',
+              });
+            } catch (e) { console.warn('Voice note not saved:', e && e.message); }
+          }
+        })();
+      } else if (onVoiceNote) {
         const original = fromFile ? pieces[0] : null;
         const transcript = String(d.transcript || '');
         const filledCount = filled.length;
@@ -357,6 +413,7 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
       }
       const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
       waitingForSignal.current = offline || /fetch|network|failed to fetch|load failed/i.test(err.message || '');
+      setNoteCalm(false);
       setNote(waitingForSignal.current
         ? 'No signal. Your recording is kept on this phone and will be sent by itself when the signal is back.'
         : `${err.message || 'Could not read the recording.'} Your recording is kept — tap Fill now to try again.`);
@@ -404,7 +461,7 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
             stages={[stage || 'Listening to your recording…', 'Writing down what you said…', 'Putting each value in its box…', 'Checking names and numbers…']} />
         </div>
       )}
-      {note && <div className="vsf-pnote">{note}</div>}
+      {note && <div className={`vsf-pnote ${noteCalm ? 'calm' : ''}`}>{note}</div>}
       {(state === 'rec' || (state === 'paused' && !note)) ? (
         <div className="vsf-hint">
           {state === 'rec'
@@ -479,6 +536,7 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
         body.dark-theme .vsf-btn.up { background: #2c2c2e; color: #a5b4fc; border-color: #4f46e5; } body.dark-theme .vsf-h b { color: #fff; } body.dark-theme .vsf-h small { color: #a5b4fc; }
         .vsf-x { width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; border: 1px solid #fecaca; background: #fff; color: #dc2626; display: grid; place-items: center; cursor: pointer; }
         .vsf-pnote { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: #b45309; text-align: center; line-height: 1.4; }
+        .vsf-pnote.calm { color: #475569; font-weight: 500; }
         .vsf-btn.rec { background: #dc2626; animation: vsfPulse 1.4s ease-in-out infinite; }
         .vsf-btn:disabled { opacity: .85; }
         @keyframes vsfPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,.45); } 50% { box-shadow: 0 0 0 10px rgba(220,38,38,0); } }

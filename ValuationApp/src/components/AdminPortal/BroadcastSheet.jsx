@@ -172,7 +172,7 @@ export default function BroadcastSheet({
           animation: bsFade 0.22s ease-out;
         }
         .bs-sheet {
-          width: 100%; max-width: 560px; max-height: 92vh;
+          width: 100%; max-width: 560px; max-height: min(92vh, calc(100dvh - env(safe-area-inset-top, 0px) - 12px));
           display: flex; flex-direction: column;
           background: #f2f2f7;
           border-radius: 14px 14px 0 0;

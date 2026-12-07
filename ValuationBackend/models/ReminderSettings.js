@@ -19,6 +19,11 @@ const reminderSettingsSchema = new mongoose.Schema({
     enabled: { type: Boolean, default: true },
     time: { type: String, default: '10:00' }
   },
+  // Leaderboard: on the 1st of each month, last month's champions to every engineer and branch admin
+  leaderboard: {
+    enabled: { type: Boolean, default: true },
+    time: { type: String, default: '09:30' }
+  },
   morningDigest: {
     enabled: { type: Boolean, default: true },
     time: { type: String, default: '08:30' }        // fallback time

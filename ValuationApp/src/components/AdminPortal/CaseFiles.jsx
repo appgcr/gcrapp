@@ -8,7 +8,7 @@ import { PdfSheet } from './AdminFees';
 import PdfPages from '../Shared/PdfPages';
 import { reportFileName } from '../../utils/reportFileName';
 import ValocityFilesCard from '../Shared/ValocityFilesCard';
-import { isValocityBank } from '../../utils/valocityFiles';
+import { isValocityBank, portalOfBank } from '../../utils/valocityFiles';
 import { useBanks } from '../../utils/banks';
 
 const DOCS = [
@@ -71,7 +71,7 @@ function FilesSheet({ c, onClose }) {
               <button type="button" className="cf-all" onClick={() => setAll(true)} disabled={!docCount && !photos.length}>
                 <Download size={17} /> All documents &amp; photos as one PDF
               </button>
-              {isValocityBank(banks, full.bankName) && <ValocityFilesCard caseInfo={full} documents={docs} photos={photos} />}
+              {isValocityBank(banks, full.bankName) && <ValocityFilesCard caseInfo={full} documents={docs} photos={photos} portal={portalOfBank(banks, full.bankName)} />}
               <div className="cf-sec">Documents <small>{docCount} file{docCount === 1 ? '' : 's'}</small></div>
               {DOCS.map(([id, title]) => {
                 const pages = Array.isArray(docs[id]) ? docs[id] : [];

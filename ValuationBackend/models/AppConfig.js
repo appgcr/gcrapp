@@ -123,6 +123,8 @@ const appConfigSchema = new mongoose.Schema({
   billing: { type: mongoose.Schema.Types.Mixed, default: {} },
   // Last database backup downloaded by the Super Admin (routes/backup.js): { lastAt, lastBy, lastKind, records }
   backup: { type: mongoose.Schema.Types.Mixed, default: {} },
+  // Each valuer's signature (Settings → Valuers): { neelakanta: { signature, signatureAt, by }, chanikya: {…} }
+  valuers: { type: mongoose.Schema.Types.Mixed, default: {} },
   attendanceSettings: {
     fullDayHours: { type: Number, default: 7 },
     halfDayHours: { type: Number, default: 4 },

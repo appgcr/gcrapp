@@ -1,7 +1,11 @@
 import { caseValues } from './values.js';
 import { valocity } from './portals/valocity.js';
+import { vyom } from './portals/vyom.js';
 
-const PORTALS = [valocity];
+const PORTALS = [valocity, vyom];
+valocity.key = 'valocity';
+let tabPortal = null; // the portal open in this tab (labels and which files to list)
+const portalLabel = () => (tabPortal ? tabPortal.name : 'Portal');
 const $ = (id) => document.getElementById(id);
 let state = { server: '', token: '', user: null };
 let cases = [];
@@ -159,7 +163,8 @@ $('fill').onclick = async () => {
   show('');
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const portal = PORTALS.find((p) => p.match(tab?.url || ''));
-  if (!portal) { show('Open the portal form (Valocity) in this tab first, then press Fill.', 'err'); return; }
+  if (!portal) { show('Open the portal form (Valocity or LIC VYOM) in this tab first, then press Fill.', 'err'); return; }
+  if (portal.pending) { show(`Filling the ${portal.name} form is not set up yet — attaching the files works (below). Send Gouru screenshots of the ${portal.name} valuation form to set it up.`, 'err'); return; }
   try {
     setFillReady(true);
     show('Filling… Valocity’s address search boxes are slow, so this can take up to a minute. You can close this popup — the result appears on the page.', '');
@@ -193,7 +198,8 @@ async function loadValocityFiles() {
   try {
     const r = await api(`/api/cases/${encodeURIComponent(forCase)}/valocity-files`);
     if (!selected || selected.id !== forCase) return;
-    vFiles = r.files || [];
+    const want = tabPortal ? tabPortal.key : null; // older files have no portal → Valocity
+    vFiles = (r.files || []).filter((f) => !want || (f.portal || 'valocity') === want);
   } catch (e) {
     $('vfList').innerHTML = '';
     show(e.message, 'err');
@@ -205,7 +211,7 @@ function drawValocityFiles() {
   $('vfCount').textContent = vFiles.length ? `(${vFiles.length})` : '';
   $('vfAll').classList.toggle('hidden', vFiles.length < 2);
   $('vfList').innerHTML = '';
-  if (!vFiles.length) { $('vfList').innerHTML = '<div class="vf-s">None added yet. In the Gouru app: open the case → Valocity files → Add, Camera or From this case.</div>'; return; }
+  if (!vFiles.length) { $('vfList').innerHTML = '<div class="vf-s">None added yet. In the Gouru app: open the case → portal files → Add, Camera or From this case.</div>'; return; }
   for (const f of vFiles) {
     const row = document.createElement('div');
     row.className = 'vf-r';
@@ -233,7 +239,7 @@ async function asBase64(url) {
 async function attachFiles(list, buttons) {
   show('');
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!PORTALS.some((p) => p.match(tab?.url || ''))) { show('Open the Valocity job in this tab first, then press Attach.', 'err'); return; }
+  if (!PORTALS.some((p) => p.match(tab?.url || ''))) { show('Open the job on Valocity or LIC VYOM in this tab first, then press Attach.', 'err'); return; }
   buttons.forEach((b) => { b.disabled = true; b.textContent = '…'; });
   try {
     const payload = [];
@@ -241,10 +247,10 @@ async function attachFiles(list, buttons) {
     const target = { tabId: tab.id, allFrames: false };
     await chrome.scripting.executeScript({ target, files: ['attach.js'] });
     const [{ result }] = await chrome.scripting.executeScript({ target, func: (l) => gouruAttach(l), args: [payload] }); // eslint-disable-line no-undef
-    if (!result || !result.ok) throw new Error('No upload box found on this page. In Valocity, open the place where you add photos / documents, then press Attach again.');
+    if (!result || !result.ok) throw new Error(`No upload box found on this page. In ${portalLabel()}, open the place where you add photos / documents, then press Attach again.`);
     const done = list.slice(0, result.count);
     for (const f of done) if (f.btn) { f.btn.textContent = 'Attached'; f.btn.classList.add('done'); }
-    let text = `Attached ${result.count} file${result.count === 1 ? '' : 's'} to Valocity's upload box. Check they appear there, then save in Valocity.`;
+    let text = `Attached ${result.count} file${result.count === 1 ? '' : 's'} to ${portalLabel()}'s upload box. Check they appear there, then save in ${portalLabel()}.`;
     if (result.count < list.length) text += `\nThis upload box takes one file at a time — press Attach on the next file.`;
     show(text, 'ok');
   } catch (e) {
@@ -256,6 +262,9 @@ async function attachFiles(list, buttons) {
 $('vfAll').onclick = () => attachFiles(vFiles, [$('vfAll')]);
 
 (async () => {
+  try { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); tabPortal = PORTALS.find((p) => p.match((t && t.url) || '')) || null; } catch { tabPortal = null; }
+  $('vfName').textContent = `${portalLabel()} files`;
+  $('vfHint').textContent = `Only these files go to ${portalLabel()}. Open its upload box first, then press Attach.`;
   const saved = await chrome.storage.local.get(['server', 'token', 'user', 'statusFilter']);
   if (saved.statusFilter) $('statusFilter').value = saved.statusFilter;
   state.server = 'https://gcrapp-api.onrender.com';
