@@ -7,16 +7,24 @@ import { findBank } from './bankMatch';
 let cached = null;
 let pending = null;
 
+// Only a real answer is kept: a failed load (server waking up, weak signal, not signed in yet) is tried again,
+// never remembered as "no banks" (that made every bank show "not in the bank list" until the app was closed).
 export async function loadBanks(force = false) {
-  if (cached && !force) return cached;
-  if (!pending || force) {
-    pending = fetch(`${API_BASE_URL}/api/banks`)
-      .then((r) => (r.ok ? r.json() : { banks: [] }))
-      .then((d) => { cached = Array.isArray(d.banks) ? d.banks : []; return cached; })
+  if (cached && cached.length && !force) return cached;
+  if (!pending) {
+    pending = fetch(`${API_BASE_URL}/api/banks`, { cache: 'no-store' })
+      .then((r) => { if (!r.ok) throw new Error(`banks ${r.status}`); return r.json(); })
+      .then((d) => { const list = Array.isArray(d.banks) ? d.banks : []; if (list.length) cached = list; return cached || list; })
       .catch(() => cached || [])
       .finally(() => { pending = null; });
   }
   return pending;
+}
+
+/** The bank list to check against: the one shown, or (when it is still empty) loaded again now. */
+export async function banksForCheck(current) {
+  if (Array.isArray(current) && current.length) return current;
+  return loadBanks(true);
 }
 
 export function banksChanged() {
@@ -29,11 +37,27 @@ export function useBanks() {
   const [banks, setBanks] = useState(cached || []);
   useEffect(() => {
     let alive = true;
-    const refresh = (force) => loadBanks(force).then((list) => { if (alive) setBanks(list); });
+    let tries = 0; let retry = null;
+    const refresh = (force) => loadBanks(force).then((list) => {
+      if (!alive) return;
+      setBanks(list);
+      // Still empty (no signal / server waking up): try again a few times, a little slower each time
+      clearTimeout(retry);
+      if (!list.length && tries < 8) { tries += 1; retry = setTimeout(() => refresh(true), Math.min(3000 * tries, 15000)); }
+    });
     refresh(false);
-    const onChange = () => refresh(true);
+    const onChange = () => { tries = 0; refresh(true); };
+    const onBack = () => { if (!cached || !cached.length) { tries = 0; refresh(true); } };
+    const onVisible = () => { if (document.visibilityState === 'visible') onBack(); };
     window.addEventListener('gcr_banks_changed', onChange);
-    return () => { alive = false; window.removeEventListener('gcr_banks_changed', onChange); };
+    window.addEventListener('online', onBack);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      alive = false; clearTimeout(retry);
+      window.removeEventListener('gcr_banks_changed', onChange);
+      window.removeEventListener('online', onBack);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
   return banks;
 }

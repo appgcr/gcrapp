@@ -10,7 +10,7 @@ import 'react-pdf/dist/Page/TextLayer.css';
 if (typeof window !== 'undefined' && pdfjs && pdfjs.GlobalWorkerOptions) {
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 }
-import { useBanks, resolveTypedBank } from '../../../utils/banks';
+import { useBanks, resolveTypedBank, banksForCheck } from '../../../utils/banks';
 import { findBank } from '../../../utils/bankMatch';
 import { authHeaders } from '../../Shared/authHeaders';
 import ReportViewer, { fetchReport } from '../../Shared/ReportViewer';
@@ -582,8 +582,8 @@ export default function CaseCreationModal({
   }, [editingCaseId]);
 
   // Picks a bank from the list (a typed short or old name is matched to the official one)
-  const handleAddCustomBank = (name) => {
-    const bank = resolveTypedBank(bankRecords, name).bank || null;
+  const handleAddCustomBank = (name, list = bankRecords) => {
+    const bank = resolveTypedBank(list, name).bank || null;
     if (bank) setBankName(bank.name);
     setShowBankDropdown(false);
     return bank;
@@ -813,14 +813,20 @@ export default function CaseCreationModal({
     }
     // The bank must be one from the list
     // A close match is suggested, not used silently: the engineer checks it and taps Next again
-    const typed = resolveTypedBank(bankRecords, bankName.trim());
+    // The list may not have loaded yet (weak signal, server waking up): load it now rather than call every bank wrong
+    const banksNow = await banksForCheck(bankRecords);
+    if (!banksNow.length) {
+      toast.error('Could not load the bank list. Check the internet and tap Next again.');
+      return;
+    }
+    const typed = resolveTypedBank(banksNow, bankName.trim());
     if (!typed.bank && typed.suggest && !lockedFields.bankName) {
       setBankName(typed.suggest.name);
       toast(`Did you mean “${typed.suggest.name}”? Check the bank and tap Next again.`, { duration: 6000 });
       return;
     }
     if (typed.note) toast(typed.note, { duration: 5000 });
-    const pickedBank = handleAddCustomBank(bankName.trim());
+    const pickedBank = handleAddCustomBank(bankName.trim(), banksNow);
     if (!pickedBank) {
       toast.error(`“${bankName.trim()}” is not in the bank list. Pick one from the list, or ask the Super Admin to add it.`);
       return;

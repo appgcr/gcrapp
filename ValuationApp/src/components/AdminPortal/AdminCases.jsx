@@ -12,7 +12,7 @@ import { API_BASE_URL } from '../../config/api';
 import { authHeaders, errorFrom } from '../Shared/authHeaders';
 import { STAGES, stageOf } from '../Shared/caseStages';
 import { isSuperAdmin, getBranchScope } from '../../utils/session';
-import { useBanks, matchBank, searchBanks, resolveTypedBank } from '../../utils/banks';
+import { useBanks, matchBank, searchBanks, resolveTypedBank, banksForCheck } from '../../utils/banks';
 import { nativeValuer } from '../Shared/ValuerPicker';
 import { reportFileName } from '../../utils/reportFileName';
 import { useProvideScreenActions } from '../../utils/screenActions';
@@ -207,7 +207,12 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
 
     // The bank must be one from the list (typed short names like "APGB" are matched)
     // Exact / short / old merged names are taken; a close match ("Kenara") is suggested first
-    const typedBank = newTask.bankName.trim() ? resolveTypedBank(bankRecords, newTask.bankName) : {};
+    const banksNow = newTask.bankName.trim() ? await banksForCheck(bankRecords) : bankRecords;
+    if (newTask.bankName.trim() && !banksNow.length) {
+      toast.error('Could not load the bank list. Check the internet and save again.');
+      return;
+    }
+    const typedBank = newTask.bankName.trim() ? resolveTypedBank(banksNow, newTask.bankName) : {};
     if (!typedBank.bank && typedBank.suggest) {
       setNewTask({ ...newTask, bankName: typedBank.suggest.name });
       toast(`Did you mean “${typedBank.suggest.name}”? Check the bank and save again.`, { duration: 6000 });
