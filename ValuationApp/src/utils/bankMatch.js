@@ -22,7 +22,8 @@ const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // How a word sounds, so small mishearings still match: c/k/q → k, sh → s, ph → f, y → i, double letters once
 const sound = (w) => String(w || '').toLowerCase().replace(/[^a-z0-9]/g, '')
   .replace(/ph/g, 'f').replace(/sh/g, 's').replace(/[cq]/g, 'k').replace(/y/g, 'i').replace(/w/g, 'v')
-  .replace(/(.)\1+/g, '$1');
+  .replace(/(.)\1+/g, '$1')
+  .replace(/^gram[ei]n[aei]?$/, 'gramena'); // Gramin / Grameen / Gramina / Grameena are one word
 const words = (s) => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9]+/).filter((w) => w && !STOP.has(w)).map(sound);
 
 function distance(a, b) {

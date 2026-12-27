@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FileText, Search, ChevronRight, Plus, Loader2, Paperclip, X, Camera, Mic, Globe } from 'lucide-react';
 import { DOC_ACCEPT, uploadDocumentFile } from '../../utils/docFiles';
 import { createPortal } from 'react-dom';
-import { useBanks, matchBank } from '../../utils/banks';
-import { findBank } from '../../utils/bankMatch';
+import { useBanks, bankFromText } from '../../utils/banks';
 import { authHeaders } from '../Shared/authHeaders';
 import toast from 'react-hot-toast';
 import IconTile from '../Shared/IconTile';
@@ -188,19 +187,6 @@ const SHEET_DOCS = [
 // These are read at once to fill the customer, bank and address
 const READ_FROM = ['officeSheet', 'saleDeed', 'propertyTax'];
 const FILL_LABEL = { clientName: 'Name', clientFatherName: 'S/o, W/o', clientPhone: 'Mobile', bankName: 'Bank', bankBranch: 'Bank branch', address: 'Address' };
-
-// "INDIAN BANK" / "SBI Kadapa main" → the bank in the app's list (longest name that matches)
-function bankFromText(banks, text) {
-  const t = String(text || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!t) return null;
-  const exact = matchBank(banks, text);
-  if (exact) return exact;
-  const names = (b) => [b.name, b.shortName, ...(b.aliases || [])].filter(Boolean).map((n) => String(n).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim());
-  let best = null; let len = 0;
-  for (const b of banks) for (const n of names(b)) if (n.length > 2 && (` ${t} `).includes(` ${n} `) && n.length > len) { best = b; len = n.length; }
-  // Old names of merged banks, words in another order, small mishearings ("Andhra Bank", "Kenara Bank")
-  return best || findBank(banks, text)?.bank || null;
-}
 
 // Short form to start a self case; the full details are filled in the usual case form afterwards
 function SelfCaseSheet({ currentUser, onClose, onCreated }) {

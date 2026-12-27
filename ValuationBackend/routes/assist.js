@@ -139,7 +139,7 @@ Reply with ONLY this JSON:
     for (const k of ['bankBranch', 'district', 'mobile', 'bankSaid']) if (String(out[k] || '').trim()) fields[k] = String(out[k]).trim().slice(0, 120);
     // Rule checks: safe fixes made, the rest returned for the engineer to look at
     const Bank = require('../models/Bank');
-    const banks = require('mongoose').connection.readyState === 1 ? await Bank.find({}).select('name shortName aliases branches').lean().catch(() => []) : [];
+    const banks = require('mongoose').connection.readyState === 1 ? await Bank.find({ status: { $ne: 'Inactive' } }).select('name shortName aliases branches').lean().catch(() => []) : [];
     // Banks engineers picked after voice fill got them wrong ("heard X, it was Y")
     const learnedBanks = banks.length ? (await require('../models/VoiceWord').find({ field: 'bank', branchId: { $in: [(req.user && req.user.branchId) || null, null] } })
       .sort({ count: -1 }).limit(200).select('heard fixed users trusted').lean().catch(() => [])).filter((w) => w.trusted || (w.users || []).length >= 2) : [];

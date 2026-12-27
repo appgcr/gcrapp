@@ -71,6 +71,19 @@ export function matchBank(banks, text) {
   return banks.find((b) => [b.name, b.shortName, ...(b.aliases || [])].some((n) => n && norm(n) === key)) || null;
 }
 
+// "INDIAN BANK" / "SBI Kadapa main" → the bank in the app's list (longest name that matches)
+export function bankFromText(banks, text) {
+  const t = String(text || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const exact = matchBank(banks, text);
+  if (exact) return exact;
+  const names = (b) => [b.name, b.shortName, ...(b.aliases || [])].filter(Boolean).map((n) => String(n).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim());
+  let best = null; let len = 0;
+  for (const b of banks) for (const n of names(b)) if (n.length > 2 && (` ${t} `).includes(` ${n} `) && n.length > len) { best = b; len = n.length; }
+  // Old names of merged banks, words in another order, small mishearings ("Andhra Bank", "Kenara Bank")
+  return best || findBank(banks, text)?.bank || null;
+}
+
 /**
  * A bank name TYPED by a person → { bank, note } when it is clearly one bank (exact name, short name, other spelling,
  * or the old name of a merged bank), or { suggest } when it only looks close ("Indian O", "Kenara") — ask before using it.
@@ -82,6 +95,19 @@ export function resolveTypedBank(banks, text) {
   if (!hit) return {};
   if (hit.how === 'merged' || hit.how === 'learned') return { bank: hit.bank, note: `“${String(text).trim()}” is now ${hit.bank.name}.` };
   return { suggest: hit.bank };
+}
+
+/**
+ * Banks to show in a picker. A box that already holds a full bank name (picked before, or filled by voice) lists
+ * EVERY bank, so a wrong one can be changed; only a half-typed name narrows the list. Nothing matching → every bank.
+ */
+export function pickerBanks(banks, text) {
+  const q = norm(text);
+  if (!q || banks.some((b) => norm(b.name) === q)) return banks;
+  const hits = searchBanks(banks, text);
+  if (hits.length) return hits;
+  const close = findBank(banks, text)?.bank;
+  return close ? [close, ...banks.filter((b) => b !== close)] : banks;
 }
 
 /** Search helper for pickers: name, short name or any other spelling contains the text. */

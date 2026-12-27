@@ -350,7 +350,8 @@ export default function VoiceSheetFill({ setSheet, emptySheet, onFilled, apply, 
         });
         filled = sheetFilledList(f);
       }
-      onFilled && onFilled(filled.map((x) => x.key), { unsure, checks, values: Object.fromEntries(sheetFilledList(f).map((x) => [x.key, x.value])) });
+      onFilled && onFilled(filled.map((x) => x.key), { unsure, checks, values: Object.fromEntries(sheetFilledList(f).map((x) => [x.key, x.value])),
+        caseFields: { bank: f.bank, bankHeard: f.bankHeard, bankBranch: f.bankBranch, district: f.district } });
       // Done: the recording is no longer needed on the phone
       segments.current = []; savedSecs.current = 0; setSecs(0); setNote('');
       await forget();

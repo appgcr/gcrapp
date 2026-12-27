@@ -10,8 +10,7 @@ import 'react-pdf/dist/Page/TextLayer.css';
 if (typeof window !== 'undefined' && pdfjs && pdfjs.GlobalWorkerOptions) {
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.mjs';
 }
-import { useBanks, resolveTypedBank, banksForCheck } from '../../../utils/banks';
-import { findBank } from '../../../utils/bankMatch';
+import { useBanks, resolveTypedBank, banksForCheck, bankFromText } from '../../../utils/banks';
 import { authHeaders } from '../../Shared/authHeaders';
 import ReportViewer, { fetchReport } from '../../Shared/ReportViewer';
 import localforage from 'localforage';
@@ -647,9 +646,37 @@ export default function CaseCreationModal({
 
   // Audio route: what Gouru AI heard fills Step 1 (client, bank, branch, district, report type) and the whole office sheet
   // Short names, old names of merged banks, words in another order and small mishearings → the bank in the list
-  const matchSpokenBank = (said) => findBank(bankRecords, said)?.bank?.name || '';
+  const matchSpokenBank = (said) => bankFromText(bankRecords, said)?.name || '';
   // What voice heard for the bank and what it filled: if the engineer picks another bank, Gouru AI learns it
   const voiceBank = useRef(null); // { heard, filled }
+  // Voice got the bank wrong (or missed it) and the engineer chose another: Gouru AI learns it for next time
+  const learnBank = (picked) => {
+    const vb = voiceBank.current;
+    if (!vb || !vb.heard || !picked || picked === vb.filled) return;
+    fetch(`${API_BASE_URL}/api/assist/voice-learn`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ items: [{ field: 'bank', heard: vb.heard, fixed: picked }] }) }).catch(() => {});
+    voiceBank.current = null;
+  };
+  // Bank, branch and district said while on the office sheet step belong to the case, not only to the sheet
+  const applySheetVoice = ({ bank, bankHeard, bankBranch: br, district } = {}) => {
+    if (bank && !lockedFields.bankName) {
+      const b = matchSpokenBank(bank);
+      voiceBank.current = { heard: bankHeard || bank, filled: b };
+      if (b) setBankName(b);
+    }
+    if (br && !lockedFields.bankBranch) setBankBranch(br);
+    if (district) setBankDistrict(district);
+  };
+  // The bank read from the paper sheet (or heard before the bank list had loaded) fills an empty bank, once per value
+  const sheetBankUsed = useRef('');
+  useEffect(() => {
+    const said = String(sheet.bank || '').trim();
+    if (modalStep !== 8 || !said || !bankRecords.length || lockedFields.bankName || bankName.trim()) return;
+    const mark = `${editingCaseId || 'new'}|${said}`;
+    if (sheetBankUsed.current === mark) return;
+    sheetBankUsed.current = mark;
+    const b = matchSpokenBank(said);
+    if (b) setBankName(b);
+  }, [modalStep, sheet.bank, bankRecords, bankName, lockedFields.bankName, editingCaseId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every voice note (spoken or uploaded) is kept in the case's files: the admin can listen to it
   const addVoiceNote = (doc) => setUploadedDocs((prev) => ({ ...prev, voiceNotes: [...(prev.voiceNotes || []), doc] }));
   const [voiceMeta, setVoiceMeta] = useState(null); // { unsure, checks, values } of the last recording (marked on the sheet step)
@@ -718,6 +745,7 @@ export default function CaseCreationModal({
     setPropertyDetails((prev) => ({ ...prev, report: writeCoOwners(prev.report, incoming), sheet: { ...(prev.sheet || {}), coOwners: [] } }));
   }, [propertyDetails.sheet?.coOwners]); // eslint-disable-line react-hooks/exhaustive-deps
   const finishSheet = (s) => {
+    learnBank(bankName);
     setPropertyDetails(prev => sheetToCase(s, prev));
     // The case is in the applicant's name (Purchase) or the owner's (Mortgage)
     const name = s.dealType === 'Purchase' ? s.applicantName : s.ownerName;
@@ -741,7 +769,7 @@ export default function CaseCreationModal({
     if (initialSheet.voice) setVoiceMeta(initialSheet.voice);
     if (Array.isArray(initialSheet.voiceNotes) && initialSheet.voiceNotes.length) setUploadedDocs((prev) => ({ ...prev, voiceNotes: [...(prev.voiceNotes || []).filter((x) => !initialSheet.voiceNotes.some((v) => v.id === x.id)), ...initialSheet.voiceNotes] }));
     const src = fromAudio ? 'audio' : 'file';
-    const missing = files.length || fromAudio ? sheetMissing(s) : ['the office sheet'];
+    const missing = files.length || fromAudio ? [...(bankName.trim() ? [] : ['Bank']), ...sheetMissing(s)] : ['the office sheet'];
     if (!missing.length) {
       // Everything the report needs was read: straight on to the site photos (the sheet stays one tap away)
       setPropertyDetails((prev) => sheetToCase(s, { ...prev, entryMode: 'sheet', sheetSource: src, sheet: s }));
@@ -754,7 +782,7 @@ export default function CaseCreationModal({
     } else {
       setPropertyDetails((prev) => ({ ...prev, entryMode: 'sheet', sheetSource: src, sheet: s }));
       setModalStep(8);
-      if (files.length || fromAudio) toast(`Fill ${missing.length === 1 ? 'this' : `these ${missing.length}`} on the sheet, then go on to the photos: ${missing.join(', ')}`, { duration: 7000 });
+      if (files.length || fromAudio) toast(`Fill ${missing.length === 1 ? 'this' : `these ${missing.length}`} on the sheet, then go on to the photos: ${missing.join(', ')}`, { id: 'sheet-fill', duration: 7000 });
     }
   }, [loadedAt, editingCaseId, initialSheet, bypassAllowed]);
   const [sheetReadCount, setSheetReadCount] = useState(0); // >0: the case skipped the sheet step (read in New Case)
@@ -831,12 +859,7 @@ export default function CaseCreationModal({
       toast.error(`“${bankName.trim()}” is not in the bank list. Pick one from the list, or ask the Super Admin to add it.`);
       return;
     }
-    // Voice got the bank wrong (or missed it) and the engineer chose another: Gouru AI learns it for next time
-    const vb = voiceBank.current;
-    if (vb && vb.heard && pickedBank.name !== vb.filled) {
-      fetch(`${API_BASE_URL}/api/assist/voice-learn`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ items: [{ field: 'bank', heard: vb.heard, fixed: pickedBank.name }] }) }).catch(() => {});
-      voiceBank.current = null;
-    }
+    learnBank(pickedBank.name);
     if (bankDistrict.trim()) {
       setAvailableDistricts(prev => {
         if (prev.includes(bankDistrict.trim())) return prev;
@@ -1556,6 +1579,12 @@ export default function CaseCreationModal({
       setModalStep(7);
       return;
     }
+    // The server refuses a case without a bank: say so here and open the page where it is chosen
+    if (!bankName.trim()) {
+      showValidationError('⚠️ BANK NOT CHOSEN\nChoose the bank, then submit again. Everything you filled is kept.');
+      setModalStep(sheetMode ? 8 : 1);
+      return;
+    }
     // FINAL FORM VALIDATION (STEP 3)
     if (rawOCRText) {
       const cleanRaw = rawOCRText.replace(/[\s\/-]/g, '').toLowerCase();
@@ -2077,6 +2106,10 @@ export default function CaseCreationModal({
                 recordings={(uploadedDocs.voiceNotes || []).length}
                 onVoiceNote={addVoiceNote}
                 locked={lockedFields}
+                banks={bankRecords}
+                bankName={bankName}
+                setBankName={setBankName}
+                onSheetVoice={applySheetVoice}
                 onNext={finishSheet}
                 onPreview={(f) => setPreviewImage(f)}
               />

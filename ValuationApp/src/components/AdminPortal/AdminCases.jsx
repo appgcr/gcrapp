@@ -12,7 +12,7 @@ import { API_BASE_URL } from '../../config/api';
 import { authHeaders, errorFrom } from '../Shared/authHeaders';
 import { STAGES, stageOf } from '../Shared/caseStages';
 import { isSuperAdmin, getBranchScope } from '../../utils/session';
-import { useBanks, matchBank, searchBanks, resolveTypedBank, banksForCheck } from '../../utils/banks';
+import { useBanks, matchBank, pickerBanks, resolveTypedBank, banksForCheck } from '../../utils/banks';
 import { nativeValuer } from '../Shared/ValuerPicker';
 import { reportFileName } from '../../utils/reportFileName';
 import { useProvideScreenActions } from '../../utils/screenActions';
@@ -332,7 +332,7 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
     );
   });
 
-  const filteredBanks = searchBanks(bankRecords, newTask.bankName).map(b => b.name);
+  const filteredBanks = pickerBanks(bankRecords, newTask.bankName).map(b => b.name);
   const pickedBank = resolveTypedBank(bankRecords, newTask.bankName).bank || null;
 
   // Workflow tabs (every case appears in exactly one)
@@ -754,6 +754,7 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
                         setShowBankDropdown(true);
                       }}
                       onFocus={() => setShowBankDropdown(true)}
+                      onClick={() => setShowBankDropdown(true)}
                       onBlur={() => setTimeout(() => setShowBankDropdown(false), 200)}
                       style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', outline: 'none' }}
                     />
@@ -788,7 +789,7 @@ export default function AdminCases({ defaultFilter = '', currentUser }) {
 
                       {newTask.bankName.trim() !== '' && filteredBanks.length === 0 && (
                         <div style={{ margin: '8px', padding: '10px', fontSize: '12.5px', color: '#64748b', textAlign: 'center', lineHeight: 1.4 }}>
-                          “{newTask.bankName.trim()}” isn’t in the bank list.{superAdmin ? ' Add it in Settings → Banks.' : ' Ask the Super Admin to add it.'}
+                          The bank list is loading. Check the internet if it does not come.
                         </div>
                       )}
                     </div>

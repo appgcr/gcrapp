@@ -52,7 +52,7 @@ export const APPROVED_VALUATION_POLICIES = {
 export function normalizeBank(b) {
   if (!b || typeof b !== 'string' || !b.trim()) return '';
   const s = b.trim();
-  if (/andhra\s*pragathi|apgb/i.test(s)) return 'APGB';
+  if (/andhra\s*(pragathi|pradesh)\s*grameena|grameena|apgb/i.test(s)) return 'APGB'; // old & new APGB names (same as the server)
   if (/state\s*bank\s*of\s*india|sbi/i.test(s)) return 'State Bank of India';
   return s;
 }

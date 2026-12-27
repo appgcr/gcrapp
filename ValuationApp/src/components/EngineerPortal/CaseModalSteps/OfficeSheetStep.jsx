@@ -57,7 +57,7 @@ export function sheetMissing(s) {
 
 // audioMode: the case is filled by voice (spoken, or an uploaded recording) — the voice card comes first and the paper sheet is optional
 // initialVoice: { unsure, checks, values } from a recording made earlier (Step 1 / New Case) — marked here too
-export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: caseCoOwners, setCoOwners: setCaseCoOwners, sheetFiles = [], setSheetFiles, audioMode = false, initialVoice = null, recordings = 0, onVoiceNote, locked = {}, onNext, onPreview }) {
+export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: caseCoOwners, setCoOwners: setCaseCoOwners, sheetFiles = [], setSheetFiles, audioMode = false, initialVoice = null, recordings = 0, onVoiceNote, locked = {}, banks = [], bankName = '', setBankName, onSheetVoice, onNext, onPreview }) {
   const fileRef = useRef(null);
   const camRef = useRef(null);
   const [busy, setBusy] = useState('');
@@ -72,7 +72,9 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: c
   const onVoice = (keys, meta = {}) => {
     setVoiceKeys(new Set(keys));
     setDoubtKeys(new Set([...(meta.unsure || []), ...((meta.checks || []).map((c) => c.field).filter(Boolean))]));
-    voiceVals.current = { ...voiceVals.current, ...(meta.values || {}) };
+    const { bank, ...vals } = meta.values || {}; // eslint-disable-line no-unused-vars -- the bank is learned by the case (picked from the list)
+    voiceVals.current = { ...voiceVals.current, ...vals };
+    if (onSheetVoice) onSheetVoice(meta.caseFields || {});
   };
   // Names / places the engineer corrected after voice fill → taught to Gouru AI for next time
   const learn = () => {
@@ -141,9 +143,13 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: c
   };
   const remove = (id) => setSheetFiles(sheetFiles.filter((f) => f.id !== id));
 
+  // The bank is chosen here too: the report format depends on it and the case cannot be submitted without it
+  const askBank = !!setBankName;
+  const missingNow = [...(askBank && banks.length && !bankName ? ['Bank'] : []), ...sheetMissing(s)];
+
   const next = () => {
     if (!sheetFiles.length && !audioMode) { toast.error('Please upload the filled office sheet first.'); return; }
-    const missing = sheetMissing(s);
+    const missing = missingNow;
     if (missing.length) {
       toast.error(<ListMessage title={`Fill ${missing.length === 1 ? 'this' : `these ${missing.length}`} to continue`} items={missing} />, { id: 'sheet-missing', duration: 7000 });
       return;
@@ -155,7 +161,7 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: c
   const p = { s, set, hl: voiceKeys, dbt: doubtKeys };
   const built = isBuilt(s.propertyType);
 
-  const voiceCard = <VoiceSheetFill storeKey={voiceKey} setSheet={setSheet} emptySheet={EMPTY_SHEET} onFilled={onVoice} allowUpload big={audioMode} missing={sheetMissing(s)} onVoiceNote={onVoiceNote} />;
+  const voiceCard = <VoiceSheetFill storeKey={voiceKey} setSheet={setSheet} emptySheet={EMPTY_SHEET} onFilled={onVoice} allowUpload big={audioMode} missing={missingNow} onVoiceNote={onVoiceNote} />;
   // Already recorded (New Case or earlier): don't ask for the voice again — show that it's done, the rest on tap
   // (decided when the page opens: a recording made here keeps its card, with what Gouru AI filled)
   const [hadRecording] = useState(() => recordings > 0);
@@ -224,6 +230,19 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: c
           <b>Gouru AI corrected these spellings / formats — please check</b>
           <ul>{s.corrections.map((c) => <li key={c}>{c}</li>)}</ul>
         </div>
+      )}
+
+      {askBank && (
+        <>
+          <div className="os-sec">Bank</div>
+          <select className="os-bank" aria-label="Bank" value={bankName} disabled={!!locked.bankName || !banks.length} onChange={(e) => setBankName(e.target.value)}>
+            <option value="" disabled>{banks.length ? 'Choose the bank' : 'Bank list is loading…'}</option>
+            {bankName && !banks.some((b) => b.name === bankName) && <option value={bankName}>{bankName}</option>}
+            {banks.map((b) => <option key={b.id || b.name} value={b.name}>{b.name}</option>)}
+          </select>
+          {locked.bankName ? <small className="os-bank-n">Set by your admin</small>
+            : !bankName && s.bank ? <small className="os-bank-n warn">“{s.bank}” is not in the bank list. Please choose the bank.</small> : null}
+        </>
       )}
 
       <div className="os-sec">Mortgage or Purchase</div>
@@ -386,6 +405,9 @@ export default function OfficeSheetStep({ voiceKey, sheet, setSheet, coOwners: c
         .os-chips { display: flex; flex-wrap: wrap; gap: 7px; }
         .os-chips button { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 999px; padding: 8px 13px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
         .os-chips button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+        .os-bank { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; font-family: inherit; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; }
+        .os-bank-n { font-size: 12.5px; color: #64748b; } .os-bank-n.warn { color: #c2410c; font-weight: 600; }
+        body.dark-theme .os-bank { background: #1c1c1e; color: #fff; border-color: #3a3a3c; }
         .os-next { margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
         body.dark-theme .os-f input, body.dark-theme .os-f textarea, body.dark-theme .os-side input, body.dark-theme .os-sides, body.dark-theme .os-chips button { background: #1c1c1e; color: #fff; border-color: #3a3a3c; }
         body.dark-theme .os-seg { background: #2c2c2e; } body.dark-theme .os-seg button { color: #d1d5db; } body.dark-theme .os-seg button.on { background: #3a3a3c; color: #fff; }

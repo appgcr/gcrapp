@@ -1,4 +1,4 @@
-import { searchBanks } from '../../../utils/banks';
+import { pickerBanks } from '../../../utils/banks';
 import React from 'react';
 import { User, Building, ChevronDown, ChevronRight, Lock, UserPlus, X, Loader2 } from 'lucide-react';
 
@@ -52,7 +52,7 @@ export default function Step1CaseSetup({
   const otherTowns = groups.filter((g) => g !== ownGroup);
   const showOtherTowns = moreTowns || (myChips.length === 0 && otherTowns.length > 0);
   const setShowOtherTowns = setMoreTowns;
-  const filteredBanks = (bankRecords.length ? searchBanks(bankRecords, bankName).map(b => b.name)
+  const filteredBanks = (bankRecords.length ? pickerBanks(bankRecords, bankName).map(b => b.name)
     : availableBanks.filter(b => b.toLowerCase().includes(bankName.toLowerCase())));
 
   return (
@@ -138,6 +138,7 @@ export default function Step1CaseSetup({
             }}
             readOnly={!!lockedFields.bankName}
             onFocus={() => { if (!lockedFields.bankName) setShowBankDropdown(true); }}
+            onClick={() => { if (!lockedFields.bankName) setShowBankDropdown(true); }}
             onBlur={() => setTimeout(() => setShowBankDropdown(false), 200)}
             style={{ width: '100%', padding: '16px 42px', borderRadius: '12px', border: '2px solid var(--border-color)', fontSize: '16px', outline: 'none', backgroundColor: 'var(--bg-card)', color: 'var(--text-primary)', ...(lockedFields.bankName ? lockStyle : {}) }}
           />
@@ -164,7 +165,7 @@ export default function Step1CaseSetup({
                 onMouseDown={(e) => e.preventDefault()} 
                 style={{
                   padding: '12px 16px', cursor: 'pointer', borderBottom: '1px solid var(--border-color)',
-                  fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)'
+                  fontSize: '14px', fontWeight: bank === bankName ? '700' : '500', color: bank === bankName ? 'var(--primary)' : 'var(--text-primary)'
                 }}
                 onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-app)'}
                 onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
@@ -175,7 +176,7 @@ export default function Step1CaseSetup({
 
             {bankName.trim() !== '' && filteredBanks.length === 0 && (
               <div style={{ margin: '8px', padding: '12px', fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.4 }}>
-                “{bankName.trim()}” isn’t in the bank list. Ask the Super Admin to add it.
+                The bank list is loading. Check the internet if it does not come.
               </div>
             )}
           </div>

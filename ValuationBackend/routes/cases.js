@@ -402,6 +402,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
         const docs = updateData.documents || existingCase.documents || {};
         const pd = updateData.propertyDetails || existingCase.propertyDetails || {};
         const has = (k) => Array.isArray(docs[k]) && docs[k].length > 0;
+        // No bank: say that, not "format not installed" (the format depends on the bank)
+        if (!String((updateData.bankName !== undefined ? updateData.bankName : existingCase.bankName) || '').trim()) {
+          return res.status(400).json({ error: 'Choose the bank, then submit again.', code: 'NO_BANK' });
+        }
         {
           const { bankInfoForReport: prep } = require('../services/banks');
           const merged = { ...existingCase.toObject(), ...updateData, propertyDetails: { ...(existingCase.propertyDetails?.toObject ? existingCase.propertyDetails.toObject() : existingCase.propertyDetails || {}), ...(updateData.propertyDetails || {}) } };
