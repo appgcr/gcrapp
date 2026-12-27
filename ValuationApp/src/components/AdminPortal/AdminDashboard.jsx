@@ -106,7 +106,7 @@ function computeIntakePeriod(filter, customStartDate, customEndDate) {
   return { buckets, rangeStart, rangeEnd, invalid };
 }
 
-// Red banner while Gouru AI (Gemini) is stopped by Google: quota used up or key refused
+// Red banner while Gouru AI (Gemini) is stopped by Google: quota used up, credit finished or key refused
 function AiStatusBanner() {
   const [s, setS] = useState(null);
   useEffect(() => {
@@ -120,8 +120,8 @@ function AiStatusBanner() {
   const since = s.since ? new Date(s.since).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '';
   return (
     <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: 14, padding: '12px 14px', margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.45 }}>
-      <b style={{ display: 'block', fontSize: 14.5 }}>{s.problem === 'quota' ? 'Gouru AI limit reached' : 'Gouru AI key refused'}{since ? ` · since ${since}` : ''}</b>
-      {s.problem === 'quota'
+      <b style={{ display: 'block', fontSize: 14.5 }}>{s.credit ? 'Gouru AI credit finished' : s.problem === 'quota' ? 'Gouru AI limit reached' : 'Gouru AI key refused'}{since ? ` · since ${since}` : ''}</b>
+      {s.credit ? 'Google stopped the AI because the paid credit is finished or a payment failed. Voice fill, document reading and the review call are paused. Add credit at aistudio.google.com → Billing. Engineers can still type the details.' : s.problem === 'quota'
         ? 'Voice fill, document reading and the review call are paused. Raise the limit or add billing in Google AI Studio (aistudio.google.com → Usage / Billing). Engineers can still type the details.'
         : 'Google refused the GEMINI_API_KEY on the server. Fix the key in the server settings. Engineers can still type the details.'}
     </div>

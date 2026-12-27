@@ -48,7 +48,7 @@ async function askJson(prompt, dataUrls = [], { timeoutMs = 60000, fast = false 
           const errText = await res.text();
           require('./aiStatus').note(res.status, errText);
           console.warn(`AI (${model}) HTTP ${res.status}: ${errText.replace(/\s+/g, ' ').slice(0, 160)}`);
-          if (res.status === 401 || res.status === 403) return null;
+          if ([401, 402, 403].includes(res.status)) return null; // key refused / credit finished: retrying won't help
           continue;
         }
         require('./aiStatus').note(res.status);
